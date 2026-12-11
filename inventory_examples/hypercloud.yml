@@ -1,0 +1,8 @@
+---
+# Run with:
+# ansible-inventory -i inventory_examples/hypercloud.yml --graph
+# ansible-inventory -i inventory_examples/hypercloud.yml --list
+# Connection settings are read from HYPERCLOUD_URL, HYPERCLOUD_USERNAME, and
+# HYPERCLOUD_PASSWORD (or HYPERCLOUD_TOKEN) in the controller environment.
+plugin: hypercloud.ansible.hypercloud
+validate_certs: false  # Set true when the API certificate is trusted.

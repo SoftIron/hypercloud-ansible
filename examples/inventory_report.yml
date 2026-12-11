@@ -1,0 +1,14 @@
+---
+- name: Report discovered VM inventory on the controller
+  hosts: hypercloud_vms
+  connection: local
+  gather_facts: false
+  tasks:
+    - name: Show inventory identity and connection address
+      ansible.builtin.debug:
+        msg:
+          inventory_name: "{{ inventory_hostname }}"
+          vm_id: "{{ hypercloud_vm.id }}"
+          vm_name: "{{ hypercloud_vm.name | default('unnamed') }}"
+          state: "{{ hypercloud_vm.state | default('unreported') }}"
+          address: "{{ ansible_host | default('not reported by API') }}"

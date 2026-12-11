@@ -1,0 +1,113 @@
+---
+- name: Require an explicitly selected disposable VM
+  ansible.builtin.assert:
+    that:
+      - hypercloud_test_vm_id is defined
+    fail_msg: Set hypercloud_test_vm_id to a disposable VM whose power may be changed.
+
+- name: Read original state
+  hypercloud.ansible.vm_info:
+    vm_id: "{{ hypercloud_test_vm_id }}"
+    validate_certs: "{{ hypercloud_test_validate_certs | default(true) | bool }}"
+  register: original
+
+- name: Require a stable state that this test can restore
+  ansible.builtin.assert:
+    that:
+      - >-
+        (original.vms[0].state == 'active' and original.vms[0].lcm_state == 'running') or
+        (original.vms[0].state in ['off', 'poweroff', 'stopped'] and original.vms[0].lcm_state == 'init')
+
+- name: Exercise desired-state operations and restore initial power state
+  block:
+    - name: Ensure running and wait for completion
+      hypercloud.ansible.vm_power:
+        vm_id: "{{ hypercloud_test_vm_id }}"
+        validate_certs: "{{ hypercloud_test_validate_certs | default(true) | bool }}"
+        state: running
+      register: started
+
+    - name: Repeat running state
+      hypercloud.ansible.vm_power:
+        vm_id: "{{ hypercloud_test_vm_id }}"
+        validate_certs: "{{ hypercloud_test_validate_certs | default(true) | bool }}"
+        state: running
+      register: repeated
+
+    - name: Predict a power-off without submitting it
+      hypercloud.ansible.vm_power:
+        vm_id: "{{ hypercloud_test_vm_id }}"
+        validate_certs: "{{ hypercloud_test_validate_certs | default(true) | bool }}"
+        state: poweredoff
+      check_mode: true
+      register: predicted
+
+    - name: Verify running idempotency and check mode
+      ansible.builtin.assert:
+        that:
+          - started.completed
+          - repeated.completed
+          - not repeated.changed
+          - predicted.changed
+          - not predicted.submitted
+
+    - name: Power off and wait
+      hypercloud.ansible.vm_power:
+        vm_id: "{{ hypercloud_test_vm_id }}"
+        validate_certs: "{{ hypercloud_test_validate_certs | default(true) | bool }}"
+        state: poweredoff
+      register: poweredoff
+
+    - name: Repeat powered-off state
+      hypercloud.ansible.vm_power:
+        vm_id: "{{ hypercloud_test_vm_id }}"
+        validate_certs: "{{ hypercloud_test_validate_certs | default(true) | bool }}"
+        state: poweredoff
+      register: repeated_off
+
+    - name: Verify power-off completion and idempotency
+      ansible.builtin.assert:
+        that:
+          - poweredoff.completed
+          - repeated_off.completed
+          - not repeated_off.changed
+
+    - name: Start before testing stop
+      hypercloud.ansible.vm_power:
+        vm_id: "{{ hypercloud_test_vm_id }}"
+        validate_certs: "{{ hypercloud_test_validate_certs | default(true) | bool }}"
+        state: running
+
+    - name: Stop and wait
+      hypercloud.ansible.vm_power:
+        vm_id: "{{ hypercloud_test_vm_id }}"
+        validate_certs: "{{ hypercloud_test_validate_certs | default(true) | bool }}"
+        state: stopped
+      register: stopped
+
+    - name: Repeat stopped state
+      hypercloud.ansible.vm_power:
+        vm_id: "{{ hypercloud_test_vm_id }}"
+        validate_certs: "{{ hypercloud_test_validate_certs | default(true) | bool }}"
+        state: stopped
+      register: repeated_stop
+
+    - name: Verify stopped completion and idempotency
+      ansible.builtin.assert:
+        that:
+          - stopped.completed
+          - repeated_stop.completed
+          - not repeated_stop.changed
+  always:
+    - name: Return to running before restoring original power state
+      hypercloud.ansible.vm_power:
+        vm_id: "{{ hypercloud_test_vm_id }}"
+        validate_certs: "{{ hypercloud_test_validate_certs | default(true) | bool }}"
+        state: running
+
+    - name: Restore original off or stopped state
+      hypercloud.ansible.vm_power:
+        vm_id: "{{ hypercloud_test_vm_id }}"
+        validate_certs: "{{ hypercloud_test_validate_certs | default(true) | bool }}"
+        state: "{{ 'stopped' if original.vms[0].state == 'stopped' else 'poweredoff' }}"
+      when: original.vms[0].state != 'active'

@@ -1,0 +1,28 @@
+---
+- name: Discover HyperCloud VMs without changing them
+  hosts: localhost
+  connection: local
+  gather_facts: false
+  vars:
+    ansible_python_interpreter: "{{ ansible_playbook_python }}"
+  tasks:
+    - name: List VMs or read an explicitly selected VM
+      hypercloud.ansible.vm_info:
+        vm_id: "{{ hypercloud_vm_id | default(omit) }}"
+        name: "{{ hypercloud_vm_name | default(omit) }}"
+        validate_certs: "{{ hypercloud_validate_certs | default(true) | bool }}"
+      register: discovery
+    - name: Show IDs, names, and states
+      ansible.builtin.debug:
+        msg:
+          id: "{{ item.id }}"
+          name: "{{ item.name | default('unnamed') }}"
+          state: "{{ item.state | default('unreported') }}"
+          lcm_state: "{{ item.lcm_state | default('unreported') }}"
+      loop: "{{ discovery.vms }}"
+      loop_control:
+        label: "{{ item.name | default(item.id) }}"
+    - name: Report an empty result
+      ansible.builtin.debug:
+        msg: No matching VMs were returned for this account and selection.
+      when: discovery.vms | length == 0

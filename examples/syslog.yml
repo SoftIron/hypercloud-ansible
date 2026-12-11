@@ -1,0 +1,43 @@
+---
+- name: List VMs and power off syslog
+  hosts: localhost
+  connection: local
+  gather_facts: false
+  vars:
+    ansible_python_interpreter: "{{ ansible_playbook_python }}"
+    hypercloud_auth: &hypercloud_auth
+      api_url: "{{ lookup('ansible.builtin.env', 'HYPERCLOUD_URL') }}"
+      username: "{{ lookup('ansible.builtin.env', 'HYPERCLOUD_USERNAME') }}"
+      password: "{{ lookup('ansible.builtin.env', 'HYPERCLOUD_PASSWORD') }}"
+      validate_certs: "{{ hypercloud_validate_certs | default(true) | bool }}"
+
+  tasks:
+    - name: List all VMs
+      hypercloud.ansible.hypercloud_vm:
+        <<: *hypercloud_auth
+      register: vm_list
+
+    - name: Show VM names and states
+      ansible.builtin.debug:
+        msg: "{{ item.name }} (ID {{ item.id }}): {{ item.state }} / {{ item.lcm_state }}"
+      loop: "{{ vm_list.vms }}"
+      loop_control:
+        label: "{{ item.name }}"
+
+    - name: Find syslog by exact name
+      hypercloud.ansible.hypercloud_vm:
+        <<: *hypercloud_auth
+        name: syslog
+      register: syslog_vm
+
+    - name: Require exactly one matching VM
+      ansible.builtin.assert:
+        that:
+          - syslog_vm.vms | length == 1
+        fail_msg: "Expected exactly one VM named syslog."
+
+    - name: Gracefully power off syslog
+      hypercloud.ansible.hypercloud_vm:
+        <<: *hypercloud_auth
+        vm_id: "{{ syslog_vm.vms[0].id }}"
+        state: poweredoff

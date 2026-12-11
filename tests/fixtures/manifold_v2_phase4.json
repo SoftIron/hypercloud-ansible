@@ -1,0 +1,1749 @@
+{
+  "source": "https://github.com/SoftIron/manifold-api",
+  "commit": "ef6f41abd530f0c5f02e295fb733a0cc6c85389f",
+  "directory": "deprecated/v2/cloud",
+  "retrieved": "2026-10-15",
+  "note": "Source method signatures and route builders; not live traffic or a server compatibility claim.",
+  "services": {
+    "service_user": [
+      {
+        "name": "DeleteUser",
+        "args": "ctx context.Context, id int",
+        "return": " error",
+        "path": "UserPath, id",
+        "method": "Delete"
+      },
+      {
+        "name": "DeleteUserGroup",
+        "args": "ctx context.Context, id, group int",
+        "return": " error",
+        "path": "UserPath, id, \"group\", group",
+        "method": "Delete"
+      },
+      {
+        "name": "User",
+        "args": "ctx context.Context, id int",
+        "return": " (*UserResponse, error)",
+        "path": "UserPath, id",
+        "method": "Get"
+      },
+      {
+        "name": "Users",
+        "args": "ctx context.Context",
+        "return": " (*UsersResponse, error)",
+        "path": "UserPath",
+        "method": "Get"
+      },
+      {
+        "name": "UserQuota",
+        "args": "ctx context.Context",
+        "return": " (*UserQuotaResponse, error)",
+        "path": "UserPath, \"quota\"",
+        "method": "Get"
+      },
+      {
+        "name": "UpdateUser",
+        "args": "ctx context.Context, id int, req UpdateUserRequest",
+        "return": " (*UpdateUserResponse, error)",
+        "path": "UserPath, id",
+        "method": "Patch"
+      },
+      {
+        "name": "ChangeUserAuth",
+        "args": "ctx context.Context, id int, req ChangeUserAuthRequest",
+        "return": " (*ChangeUserAuthResponse, error)",
+        "path": "UserPath, id, \"auth\"",
+        "method": "Patch"
+      },
+      {
+        "name": "EnableUser",
+        "args": "ctx context.Context, id int, req EnableUserRequest",
+        "return": " (*EnableUserResponse, error)",
+        "path": "UserPath, id, \"enable\"",
+        "method": "Patch"
+      },
+      {
+        "name": "ChangeUserGroup",
+        "args": "ctx context.Context, id, group int",
+        "return": " (*ChangeUserGroupResponse, error)",
+        "path": "UserPath, id, \"group\", group",
+        "method": "Patch"
+      },
+      {
+        "name": "ChangeUserPassword",
+        "args": "ctx context.Context, id int, req ChangeUserPasswordRequest",
+        "return": " (*ChangeUserPasswordResponse, error)",
+        "path": "UserPath, id, \"password\"",
+        "method": "Patch"
+      },
+      {
+        "name": "UserLogin",
+        "args": "ctx context.Context, req UserLoginRequest",
+        "return": " (*UserLoginResponse, error)",
+        "path": " UserPath, \"login\"",
+        "method": "Post"
+      },
+      {
+        "name": "CreateUser",
+        "args": "ctx context.Context, req CreateUserRequest",
+        "return": " (*CreateUserResponse, error)",
+        "path": "UserPath",
+        "method": "Post"
+      },
+      {
+        "name": "AddUserGroup",
+        "args": "ctx context.Context, id, group int",
+        "return": " (*AddUserGroupResponse, error)",
+        "path": "UserPath, id, \"group\", group",
+        "method": "Post"
+      },
+      {
+        "name": "SetUserQuota",
+        "args": "ctx context.Context, id int, req SetUserQuotaRequest",
+        "return": " (*SetUserQuotaResponse, error)",
+        "path": "UserPath, id, \"quota\"",
+        "method": "Post"
+      }
+    ],
+    "service_acl": [
+      {
+        "name": "DeleteACL",
+        "args": "ctx context.Context, id int",
+        "return": " error",
+        "path": "AccessControlListPath, id",
+        "method": "Delete"
+      },
+      {
+        "name": "ACLs",
+        "args": "ctx context.Context",
+        "return": " (*ACLsResponse, error)",
+        "path": "AccessControlListPath",
+        "method": "Get"
+      },
+      {
+        "name": "CreateACL",
+        "args": "ctx context.Context, req CreateACLRequest",
+        "return": " (*CreateACLResponse, error)",
+        "path": "AccessControlListPath",
+        "method": "Post"
+      }
+    ],
+    "service_host": [
+      {
+        "name": "DeleteHost",
+        "args": "ctx context.Context, id int",
+        "return": " error",
+        "path": "HostPath, id",
+        "method": "Delete"
+      },
+      {
+        "name": "Host",
+        "args": "ctx context.Context, id int",
+        "return": " (*HostResponse, error)",
+        "path": "HostPath, id",
+        "method": "Get"
+      },
+      {
+        "name": "Hosts",
+        "args": "ctx context.Context",
+        "return": " (*HostsResponse, error)",
+        "path": "HostPath",
+        "method": "Get"
+      },
+      {
+        "name": "HostMonitoring",
+        "args": "ctx context.Context, id int",
+        "return": " (*HostMonitoringResponse, error)",
+        "path": "HostPath, id, \"monitoring\"",
+        "method": "Get"
+      },
+      {
+        "name": "HostsMonitoring",
+        "args": "ctx context.Context, interval time.Duration",
+        "return": " (*HostsMonitoringResponse, error)",
+        "path": "HostPath, \"monitoring\"",
+        "method": "Get"
+      },
+      {
+        "name": "UpdateComputeHost",
+        "args": "ctx context.Context, id int, req UpdateHostRequest",
+        "return": " (*UpdateHostResponse, error)",
+        "path": "HostPath, id",
+        "method": "Patch"
+      },
+      {
+        "name": "RenameHost",
+        "args": "ctx context.Context, id int, req RenameHostRequest",
+        "return": " (*RenameHostResponse, error)",
+        "path": "HostPath, id, \"name\"",
+        "method": "Post"
+      },
+      {
+        "name": "SetHostStatus",
+        "args": "ctx context.Context, id int, req SetHostStatusRequest",
+        "return": " (*SetHostStatusResponse, error)",
+        "path": "HostPath, id, \"status\"",
+        "method": "Post"
+      },
+      {
+        "name": "CreateHost",
+        "args": "ctx context.Context, req CreateHostRequest",
+        "return": " (*CreateHostResponse, error)",
+        "path": "HostPath",
+        "method": "Post"
+      }
+    ],
+    "service_instance": [
+      {
+        "name": "DeleteInstanceDisk",
+        "args": "ctx context.Context, id, disk int",
+        "return": " error",
+        "path": "InstancePath, id, \"disk\", disk",
+        "method": "Delete"
+      },
+      {
+        "name": "DeleteInstanceDiskSnapshot",
+        "args": "ctx context.Context, id, disk, snapshot int",
+        "return": " error",
+        "path": "InstancePath, id, \"disk\", disk, \"snapshot\", snapshot",
+        "method": "Delete"
+      },
+      {
+        "name": "DeleteInstanceNIC",
+        "args": "ctx context.Context, id, nic int",
+        "return": " error",
+        "path": "InstancePath, id, \"nic\", nic",
+        "method": "Delete"
+      },
+      {
+        "name": "DeleteInstanceSecurityGroup",
+        "args": "ctx context.Context, id, nic int",
+        "return": " error",
+        "path": "InstancePath, id, \"nic\", nic, \"security-group\"",
+        "method": "Delete"
+      },
+      {
+        "name": "DeleteInstanceSchedule",
+        "args": "ctx context.Context, id, schedule int",
+        "return": " error",
+        "path": "InstancePath, id, \"schedule\", schedule",
+        "method": "Delete"
+      },
+      {
+        "name": "DeleteInstanceSnapshot",
+        "args": "ctx context.Context, id, snapshot int",
+        "return": " error",
+        "path": "InstancePath, id, \"snapshot\", snapshot",
+        "method": "Delete"
+      },
+      {
+        "name": "Instance",
+        "args": "ctx context.Context, id int",
+        "return": " (*InstanceResponse, error)",
+        "path": "InstancePath, id",
+        "method": "Get"
+      },
+      {
+        "name": "InstancesSet",
+        "args": "ctx context.Context, ids ...int",
+        "return": " (*InstancesResponse, error)",
+        "path": "?",
+        "method": "Get"
+      },
+      {
+        "name": "Instances",
+        "args": "ctx context.Context, state instance.State, extended bool",
+        "return": " (*InstancesResponse, error)",
+        "path": "InstancePath",
+        "method": "Get"
+      },
+      {
+        "name": "InstanceMonitoringData",
+        "args": "ctx context.Context, id int",
+        "return": " (*InstanceMonitoringResponse, error)",
+        "path": "InstancePath, \"monitoring\", id",
+        "method": "Get"
+      },
+      {
+        "name": "InstancesMonitoringData",
+        "args": "ctx context.Context, filter Filter, seconds int",
+        "return": " (*InstancesMonitoringResponse, error)",
+        "path": "InstancePath, \"monitoring\"",
+        "method": "Get"
+      },
+      {
+        "name": "InstancesAccountingData",
+        "args": "ctx context.Context, filter Filter, start, end time.Time",
+        "return": " (*InstancesAccountingResponse, error)",
+        "path": "InstancePath, \"accounting\"",
+        "method": "Get"
+      },
+      {
+        "name": "InstanceShowback",
+        "args": "ctx context.Context, filter Filter, monthStart, monthEnd time.Month, yearStart, yearEnd int",
+        "return": " (*InstancesShowbackResponse, error)",
+        "path": "InstancePath, \"showback\"",
+        "method": "Get"
+      },
+      {
+        "name": "SetInstanceAction",
+        "args": "ctx context.Context, id int, req SetInstanceActionRequest",
+        "return": " (*SetInstanceActionResponse, error)",
+        "path": "InstancePath, id, \"action\"",
+        "method": "Patch"
+      },
+      {
+        "name": "UpdateInstanceConfig",
+        "args": "ctx context.Context, id int, req UpdateInstanceConfigRequest",
+        "return": " (*UpdateInstanceConfigResponse, error)",
+        "path": "InstancePath, id, \"attributes\"",
+        "method": "Patch"
+      },
+      {
+        "name": "DeployInstance",
+        "args": "ctx context.Context, id int, req DeployInstanceRequest",
+        "return": " (*DeployInstanceResponse, error)",
+        "path": "InstancePath, id, \"deploy\"",
+        "method": "Patch"
+      },
+      {
+        "name": "RenameInstanceDiskSnapshot",
+        "args": "ctx context.Context, id, disk, snapshot int, req RenameInstanceDiskSnapshotRequest",
+        "return": " (*RenameInstanceDiskSnapshotResponse, error)",
+        "path": "InstancePath, id, \"disk\", disk, \"snapshot\", snapshot, \"name\"",
+        "method": "Patch"
+      },
+      {
+        "name": "RevertInstanceDiskSnapshot",
+        "args": "ctx context.Context, id, disk, snapshot int",
+        "return": " (*RevertInstanceDiskSnapshotResponse, error)",
+        "path": "InstancePath, id, \"disk\", disk, \"snapshot\", snapshot, \"revert\"",
+        "method": "Patch"
+      },
+      {
+        "name": "ResizeInstanceDisk",
+        "args": "ctx context.Context, id, disk int, req ResizeInstanceDiskRequest",
+        "return": " (*ResizeInstanceDiskResponse, error)",
+        "path": "InstancePath, id, \"disk\", disk, \"size\"",
+        "method": "Patch"
+      },
+      {
+        "name": "LockInstance",
+        "args": "ctx context.Context, id int, req LockInstanceRequest",
+        "return": " (*LockInstanceResponse, error)",
+        "path": "InstancePath, id, \"lock\"",
+        "method": "Patch"
+      },
+      {
+        "name": "MoveInstance",
+        "args": "ctx context.Context, id int, req MoveInstanceRequest",
+        "return": " (*MoveInstanceResponse, error)",
+        "path": "InstancePath, id, \"move\"",
+        "method": "Patch"
+      },
+      {
+        "name": "RenameInstance",
+        "args": "ctx context.Context, id int, req RenameInstanceRequest",
+        "return": " (*RenameInstanceResponse, error)",
+        "path": "InstancePath, id, \"name\"",
+        "method": "Patch"
+      },
+      {
+        "name": "ChangeInstanceOwnership",
+        "args": "ctx context.Context, id int, req ChangeInstanceOwnershipRequest",
+        "return": " (*ChangeInstanceOwnershipResponse, error)",
+        "path": "InstancePath, id, \"ownership\"",
+        "method": "Patch"
+      },
+      {
+        "name": "ChangeInstancePermissions",
+        "args": "ctx context.Context, id int, req ChangeInstancePermissionsRequest",
+        "return": " (*ChangeInstancePermissionsResponse, error)",
+        "path": "InstancePath, id, \"permissions\"",
+        "method": "Patch"
+      },
+      {
+        "name": "RecoverInstance",
+        "args": "ctx context.Context, id int, req RecoverInstanceRequest",
+        "return": " (*RecoverInstanceResponse, error)",
+        "path": "InstancePath, id, \"recover\"",
+        "method": "Patch"
+      },
+      {
+        "name": "UpdateInstanceSchedule",
+        "args": "ctx context.Context, id int, req UpdateInstanceScheduleRequest",
+        "return": " (*UpdateInstanceScheduleResponse, error)",
+        "path": "InstancePath, id, \"schedule\"",
+        "method": "Patch"
+      },
+      {
+        "name": "ResizeInstance",
+        "args": "ctx context.Context, id int, req ResizeInstanceRequest",
+        "return": " (*ResizeInstanceResponse, error)",
+        "path": "InstancePath, id, \"size\"",
+        "method": "Patch"
+      },
+      {
+        "name": "RevertInstanceSnapshot",
+        "args": "ctx context.Context, id, snapshot int",
+        "return": " (*RevertInstanceSnapshotResponse, error)",
+        "path": "InstancePath, id, \"snapshot\", snapshot, \"revert\"",
+        "method": "Patch"
+      },
+      {
+        "name": "UpdateInstanceTemplate",
+        "args": "ctx context.Context, id int, req UpdateInstanceTemplateRequest",
+        "return": " (*UpdateInstanceTemplateResponse, error)",
+        "path": "InstancePath, id, \"template\"",
+        "method": "Patch"
+      },
+      {
+        "name": "UnlockInstance",
+        "args": "ctx context.Context, id int",
+        "return": " (*UnlockInstanceResponse, error)",
+        "path": "InstancePath, id, \"unlock\"",
+        "method": "Patch"
+      },
+      {
+        "name": "CreateInstance",
+        "args": "ctx context.Context, req CreateInstanceRequest",
+        "return": " (*CreateInstanceResponse, error)",
+        "path": "InstancePath",
+        "method": "Post"
+      },
+      {
+        "name": "CalculateInstancesShowback",
+        "args": "ctx context.Context, req CalculateInstancesShowbackRequest",
+        "return": " error",
+        "path": "InstancePath, \"showback\"",
+        "method": "Post"
+      },
+      {
+        "name": "CreateInstanceDisk",
+        "args": "ctx context.Context, id int, req CreateInstanceDiskRequest",
+        "return": " (*CreateInstanceDiskResponse, error)",
+        "path": "InstancePath, id, \"disk\"",
+        "method": "Post"
+      },
+      {
+        "name": "CreateInstanceDiskImage",
+        "args": "ctx context.Context, id, disk int, req CreateInstanceDiskImageRequest",
+        "return": " (*CreateInstanceDiskImageResponse, error)",
+        "path": "InstancePath, id, \"disk\", disk, \"image\"",
+        "method": "Post"
+      },
+      {
+        "name": "CreateInstanceDiskSnapshot",
+        "args": "ctx context.Context, id, disk int, req CreateInstanceDiskSnapshotRequest",
+        "return": " (*CreateInstanceDiskSnapshotResponse, error)",
+        "path": "InstancePath, id, \"disk\", disk, \"snapshot\"",
+        "method": "Post"
+      },
+      {
+        "name": "CreateInstanceNIC",
+        "args": "ctx context.Context, id int, req CreateInstanceNICRequest",
+        "return": " (*CreateInstanceNICResponse, error)",
+        "path": "InstancePath, id, \"nic\"",
+        "method": "Post"
+      },
+      {
+        "name": "AddInstanceSecurityGroup",
+        "args": "ctx context.Context, id, nic, sg int",
+        "return": " (*AddInstanceSecurityGroupResponse, error)",
+        "path": "InstancePath, id, \"nic\", nic, \"security-group\", sg",
+        "method": "Post"
+      },
+      {
+        "name": "AddInstanceSchedule",
+        "args": "ctx context.Context, id int, req AddInstanceScheduleRequest",
+        "return": " (*AddInstanceScheduleResponse, error)",
+        "path": "InstancePath, id, \"schedule\"",
+        "method": "Post"
+      },
+      {
+        "name": "CreateInstanceSnapshot",
+        "args": "ctx context.Context, id int, req CreateInstanceSnapshotRequest",
+        "return": " (*CreateInstanceSnapshotResponse, error)",
+        "path": "InstancePath, id, \"snapshot\"",
+        "method": "Post"
+      },
+      {
+        "name": "CreateVNCProxy",
+        "args": "ctx context.Context, id int, req CreateVNCProxyRequest",
+        "return": " (*CreateVNCProxyResponse, error)",
+        "path": "InstancePath, id, \"vnc\"",
+        "method": "Post"
+      },
+      {
+        "name": "DeleteInstanceGroup",
+        "args": "ctx context.Context, id int",
+        "return": " error",
+        "path": "InstanceGroupPath, id",
+        "method": "Delete"
+      },
+      {
+        "name": "InstanceGroup",
+        "args": "ctx context.Context, id int",
+        "return": " (*InstanceGroupResponse, error)",
+        "path": "InstanceGroupPath, id",
+        "method": "Get"
+      },
+      {
+        "name": "InstanceGroups",
+        "args": "ctx context.Context",
+        "return": " (*InstanceGroupsResponse, error)",
+        "path": "InstanceGroupPath",
+        "method": "Get"
+      },
+      {
+        "name": "UpdateInstanceGroup",
+        "args": "ctx context.Context, id int, req *UpdateInstanceGroupRequest",
+        "return": " (*UpdateInstanceGroupResponse, error)",
+        "path": "InstanceGroupPath, id",
+        "method": "Patch"
+      },
+      {
+        "name": "LockInstanceGroup",
+        "args": "ctx context.Context, id int, req LockInstanceGroupRequest",
+        "return": " (*LockInstanceGroupResponse, error)",
+        "path": "InstanceGroupPath, id, \"lock\"",
+        "method": "Patch"
+      },
+      {
+        "name": "RenameInstanceGroup",
+        "args": "ctx context.Context, id int, req RenameInstanceGroupRequest",
+        "return": " (*RenameInstanceGroupResponse, error)",
+        "path": "InstanceGroupPath, id, \"name\"",
+        "method": "Patch"
+      },
+      {
+        "name": "ChangeInstanceGroupOwnership",
+        "args": "ctx context.Context, id int, req ChangeInstanceGroupOwnershipRequest",
+        "return": " (*ChangeInstanceGroupOwnershipResponse, error)",
+        "path": "InstanceGroupPath, id, \"ownership\"",
+        "method": "Patch"
+      },
+      {
+        "name": "ChangeInstanceGroupPermissions",
+        "args": "ctx context.Context, id int, req ChangeInstanceGroupPermissionsRequest",
+        "return": " (*ChangeInstanceGroupPermissionsResponse, error)",
+        "path": "InstanceGroupPath, id, \"permissions\"",
+        "method": "Patch"
+      },
+      {
+        "name": "UnlockInstanceGroup",
+        "args": "ctx context.Context, id int",
+        "return": " (*UnlockInstanceGroupResponse, error)",
+        "path": "InstanceGroupPath, id, \"unlock\"",
+        "method": "Patch"
+      }
+    ],
+    "service_network": [
+      {
+        "name": "FreeNetworkAddressRange",
+        "args": "ctx context.Context, id, ar int",
+        "return": " error",
+        "path": "NetworkPath, id, \"reservation\", ar",
+        "method": "Delete"
+      },
+      {
+        "name": "DeleteNetwork",
+        "args": "ctx context.Context, id int",
+        "return": " error",
+        "path": "NetworkPath, id",
+        "method": "Delete"
+      },
+      {
+        "name": "DeleteNetworkAddressRange",
+        "args": "ctx context.Context, id, ar int",
+        "return": " error",
+        "path": "NetworkPath, id, \"address-range\", ar",
+        "method": "Delete"
+      },
+      {
+        "name": "DeleteNetworkTemplate",
+        "args": "ctx context.Context, id int",
+        "return": " error",
+        "path": "NetworkPath, \"template\", id",
+        "method": "Delete"
+      },
+      {
+        "name": "Network",
+        "args": "ctx context.Context, id int",
+        "return": " (*NetworkResponse, error)",
+        "path": "NetworkPath, id",
+        "method": "Get"
+      },
+      {
+        "name": "Networks",
+        "args": "ctx context.Context",
+        "return": " (*NetworksResponse, error)",
+        "path": "NetworkPath",
+        "method": "Get"
+      },
+      {
+        "name": "NetworkTemplate",
+        "args": "ctx context.Context, id int",
+        "return": " (*NetworkTemplateResponse, error)",
+        "path": "NetworkPath, \"template\", id",
+        "method": "Get"
+      },
+      {
+        "name": "NetworkTemplates",
+        "args": "ctx context.Context",
+        "return": " (*NetworkTemplatesResponse, error)",
+        "path": "NetworkPath, \"template\"",
+        "method": "Get"
+      },
+      {
+        "name": "UpdateNetwork",
+        "args": "ctx context.Context, id int, req UpdateNetworkRequest",
+        "return": " (*UpdateNetworkResponse, error)",
+        "path": "NetworkPath, id",
+        "method": "Patch"
+      },
+      {
+        "name": "UpdateNetworkAddressRange",
+        "args": "ctx context.Context, id int, req UpdateNetworkAddressRangeRequest",
+        "return": " (*UpdateNetworkAddressRangeResponse, error)",
+        "path": "NetworkPath, id, \"address-range\"",
+        "method": "Patch"
+      },
+      {
+        "name": "HoldNetwork",
+        "args": "ctx context.Context, id int, req HoldNetworkRequest",
+        "return": " (*HoldNetworkResponse, error)",
+        "path": "NetworkPath, id, \"hold\"",
+        "method": "Patch"
+      },
+      {
+        "name": "LockNetwork",
+        "args": "ctx context.Context, id int, req LockNetworkRequest",
+        "return": " (*LockNetworkResponse, error)",
+        "path": "NetworkPath, id, \"lock\"",
+        "method": "Patch"
+      },
+      {
+        "name": "RenameNetwork",
+        "args": "ctx context.Context, id int, req RenameNetworkRequest",
+        "return": " (*RenameNetworkResponse, error)",
+        "path": "NetworkPath, id, \"name\"",
+        "method": "Patch"
+      },
+      {
+        "name": "ChangeNetworkOwnership",
+        "args": "ctx context.Context, id int, req ChangeNetworkOwnershipRequest",
+        "return": " (*ChangeNetworkOwnershipResponse, error)",
+        "path": "NetworkPath, id, \"ownership\"",
+        "method": "Patch"
+      },
+      {
+        "name": "ChangeNetworkPermissions",
+        "args": "ctx context.Context, id int, req ChangeNetworkPermissionsRequest",
+        "return": " (*ChangeNetworkPermissionsResponse, error)",
+        "path": "NetworkPath, id, \"permissions\"",
+        "method": "Patch"
+      },
+      {
+        "name": "RecoverNetworks",
+        "args": "ctx context.Context, id int, req RecoverNetworkRequest",
+        "return": " (*RecoverNetworkResponse, error)",
+        "path": "NetworkPath, id, \"recover\"",
+        "method": "Patch"
+      },
+      {
+        "name": "ReleaseNetwork",
+        "args": "ctx context.Context, id int, req ReleaseNetworkRequest",
+        "return": " (*ReleaseNetworkResponse, error)",
+        "path": "NetworkPath, id, \"release\"",
+        "method": "Patch"
+      },
+      {
+        "name": "ReserveNetwork",
+        "args": "ctx context.Context, id int, req ReserveNetworkRequest",
+        "return": " (*ReserveNetworkResponse, error)",
+        "path": "NetworkPath, id, \"reserve\"",
+        "method": "Patch"
+      },
+      {
+        "name": "UpdateNetworkTemplate",
+        "args": "ctx context.Context, id int, req UpdateNetworkTemplateRequest",
+        "return": " (*UpdateNetworkTemplateResponse, error)",
+        "path": "NetworkPath, id, \"template\"",
+        "method": "Patch"
+      },
+      {
+        "name": "UnlockNetwork",
+        "args": "ctx context.Context, id int",
+        "return": " (*UnlockNetworkResponse, error)",
+        "path": "NetworkPath, id, \"unlock\"",
+        "method": "Patch"
+      },
+      {
+        "name": "InstantiateNetworkTemplate",
+        "args": "ctx context.Context, id int, req InstantiateNetworkTemplateRequest",
+        "return": " (*InstantiateNetworkTemplateResponse, error)",
+        "path": "NetworkPath, \"template\", id, \"instantiate\"",
+        "method": "Patch"
+      },
+      {
+        "name": "LockNetworkTemplate",
+        "args": "ctx context.Context, id int, req LockNetworkTemplateRequest",
+        "return": " (*LockNetworkTemplateResponse, error)",
+        "path": "NetworkPath, \"template\", id, \"lock\"",
+        "method": "Patch"
+      },
+      {
+        "name": "RenameNetworkTemplate",
+        "args": "ctx context.Context, id int, req RenameNetworkTemplateRequest",
+        "return": " (*RenameNetworkTemplateResponse, error)",
+        "path": "NetworkPath, \"template\", id, \"name\"",
+        "method": "Patch"
+      },
+      {
+        "name": "ChangeNetworkTemplateOwnership",
+        "args": "ctx context.Context, id int, req ChangeNetworkTemplateOwnershipRequest",
+        "return": " (*ChangeNetworkTemplateOwnershipResponse, error)",
+        "path": "NetworkPath, \"template\", id, \"ownership\"",
+        "method": "Patch"
+      },
+      {
+        "name": "ChangeNetworkTemplatePermissions",
+        "args": "ctx context.Context, id int, req ChangeNetworkTemplatePermissionsRequest",
+        "return": " (*ChangeNetworkTemplatePermissionsResponse, error)",
+        "path": "NetworkPath, \"template\", id, \"permissions\"",
+        "method": "Patch"
+      },
+      {
+        "name": "UnlockNetworkTemplate",
+        "args": "ctx context.Context, id int",
+        "return": " (*UnlockNetworkTemplateResponse, error)",
+        "path": "NetworkPath, \"template\", id, \"unlock\"",
+        "method": "Patch"
+      },
+      {
+        "name": "CreateNetwork",
+        "args": "ctx context.Context, req CreateNetworkRequest",
+        "return": " (*CreateNetworkResponse, error)",
+        "path": "NetworkPath",
+        "method": "Post"
+      },
+      {
+        "name": "AddNetworkAddressRange",
+        "args": "ctx context.Context, id int, req AddNetworkAddressRangeRequest",
+        "return": " (*AddNetworkAddressRangeResponse, error)",
+        "path": "NetworkPath, id, \"address-range\"",
+        "method": "Post"
+      },
+      {
+        "name": "CreateNetworkTemplate",
+        "args": "ctx context.Context, req CreateNetworkTemplateRequest",
+        "return": " (*CreateNetworkTemplateResponse, error)",
+        "path": "NetworkPath, \"template\"",
+        "method": "Post"
+      },
+      {
+        "name": "CloneNetworkTemplate",
+        "args": "ctx context.Context, id int, req CloneNetworkTemplateRequest",
+        "return": " (*CloneNetworkTemplateResponse, error)",
+        "path": "NetworkPath, \"template\", id, \"clone\"",
+        "method": "Post"
+      }
+    ],
+    "service_image": [
+      {
+        "name": "DeleteImage",
+        "args": "ctx context.Context, id int",
+        "return": " error",
+        "path": "ImagePath, id",
+        "method": "Delete"
+      },
+      {
+        "name": "DeleteImageSnapshot",
+        "args": "ctx context.Context, id, snapshot int",
+        "return": " error",
+        "path": "ImagePath, id, \"snapshot\", snapshot",
+        "method": "Delete"
+      },
+      {
+        "name": "Image",
+        "args": "ctx context.Context, id int",
+        "return": " (*ImageResponse, error)",
+        "path": "ImagePath, id",
+        "method": "Get"
+      },
+      {
+        "name": "Images",
+        "args": "ctx context.Context",
+        "return": " (*ImagesResponse, error)",
+        "path": "ImagePath",
+        "method": "Get"
+      },
+      {
+        "name": "UpdateImage",
+        "args": "ctx context.Context, id int, req UpdateImageRequest",
+        "return": " (*UpdateImageResponse, error)",
+        "path": "ImagePath, id",
+        "method": "Patch"
+      },
+      {
+        "name": "EnableImage",
+        "args": "ctx context.Context, id int, req EnableImageRequest",
+        "return": " (*EnableImageResponse, error)",
+        "path": "ImagePath, id, \"enable\"",
+        "method": "Patch"
+      },
+      {
+        "name": "LockImage",
+        "args": "ctx context.Context, id int, req LockImageRequest",
+        "return": " (*LockImageResponse, error)",
+        "path": "ImagePath, id, \"lock\"",
+        "method": "Patch"
+      },
+      {
+        "name": "RenameImage",
+        "args": "ctx context.Context, id int, req RenameImageRequest",
+        "return": " (*RenameImageResponse, error)",
+        "path": "ImagePath, id, \"name\"",
+        "method": "Patch"
+      },
+      {
+        "name": "ChangeImageOwnership",
+        "args": "ctx context.Context, id int, req ChangeImageOwnershipRequest",
+        "return": " (*ChangeImageOwnershipResponse, error)",
+        "path": "ImagePath, id, \"ownership\"",
+        "method": "Patch"
+      },
+      {
+        "name": "ChangeImagePermissions",
+        "args": "ctx context.Context, id int, req ChangeImagePermissionsRequest",
+        "return": " (*ChangeImagePermissionsResponse, error)",
+        "path": "ImagePath, id, \"permissions\"",
+        "method": "Patch"
+      },
+      {
+        "name": "SetImagePersistent",
+        "args": "ctx context.Context, id int, req SetImagePersistentRequest",
+        "return": " (*SetImagePersistentResponse, error)",
+        "path": "ImagePath, id, \"persistent\"",
+        "method": "Patch"
+      },
+      {
+        "name": "FlattenImageSnapshot",
+        "args": "ctx context.Context, id, snapshot int",
+        "return": " (*FlattenImageSnapshotResponse, error)",
+        "path": "ImagePath, id, \"snapshot\", snapshot, \"flatten\"",
+        "method": "Patch"
+      },
+      {
+        "name": "RevertImageSnapshot",
+        "args": "ctx context.Context, id, snapshot int",
+        "return": " (*RevertImageSnapshotResponse, error)",
+        "path": "ImagePath, id, \"snapshot\", snapshot, \"revert\"",
+        "method": "Patch"
+      },
+      {
+        "name": "ChangeImageType",
+        "args": "ctx context.Context, id int, req ChangeImageTypeRequest",
+        "return": " (*ChangeImageTypeResponse, error)",
+        "path": "ImagePath, id, \"type\"",
+        "method": "Patch"
+      },
+      {
+        "name": "UnlockImage",
+        "args": "ctx context.Context, id int",
+        "return": " (*UnlockImageResponse, error)",
+        "path": "ImagePath, id, \"unlock\"",
+        "method": "Patch"
+      },
+      {
+        "name": "CreateImage",
+        "args": "ctx context.Context, req CreateImageRequest",
+        "return": " (*CreateImageResponse, error)",
+        "path": "ImagePath",
+        "method": "Post"
+      },
+      {
+        "name": "CloneImage",
+        "args": "ctx context.Context, id int, req CloneImageRequest",
+        "return": " (*CloneImageResponse, error)",
+        "path": "ImagePath, id, \"clone\"",
+        "method": "Post"
+      }
+    ],
+    "service_sg": [
+      {
+        "name": "DeleteSecurityGroup",
+        "args": "ctx context.Context, id int",
+        "return": " error",
+        "path": "SecurityGroupPath, id",
+        "method": "Delete"
+      },
+      {
+        "name": "SecurityGroup",
+        "args": "ctx context.Context, id int",
+        "return": " (*SecurityGroupResponse, error)",
+        "path": "SecurityGroupPath, id",
+        "method": "Get"
+      },
+      {
+        "name": "SecurityGroups",
+        "args": "ctx context.Context",
+        "return": " (*SecurityGroupsResponse, error)",
+        "path": "SecurityGroupPath",
+        "method": "Get"
+      },
+      {
+        "name": "UpdateSecurityGroup",
+        "args": "ctx context.Context, id int, req UpdateSecurityGroupRequest",
+        "return": " (*UpdateSecurityGroupResponse, error)",
+        "path": "SecurityGroupPath, id",
+        "method": "Patch"
+      },
+      {
+        "name": "CommitSecurityGroup",
+        "args": "ctx context.Context, id int, req CommitSecurityGroupRequest",
+        "return": " (*CommitSecurityGroupResponse, error)",
+        "path": "SecurityGroupPath, id, \"commit\"",
+        "method": "Patch"
+      },
+      {
+        "name": "ChangeSecurityGroupOwnership",
+        "args": "ctx context.Context, id int, req ChangeSecurityGroupOwnershipRequest",
+        "return": " (*ChangeSecurityGroupOwnershipResponse, error)",
+        "path": "SecurityGroupPath, id, \"ownership\"",
+        "method": "Patch"
+      },
+      {
+        "name": "ChangeSecurityGroupPermissions",
+        "args": "ctx context.Context, id int, req ChangeSecurityGroupPermissionsRequest",
+        "return": " (*ChangeSecurityGroupPermissionsResponse, error)",
+        "path": "SecurityGroupPath, id, \"permissions\"",
+        "method": "Patch"
+      },
+      {
+        "name": "RenameSecurityGroup",
+        "args": "ctx context.Context, id int, req RenameSecurityGroupRequest",
+        "return": " (*RenameSecurityGroupResponse, error)",
+        "path": "SecurityGroupPath, id, \"name\"",
+        "method": "Patch"
+      },
+      {
+        "name": "CreateSecurityGroup",
+        "args": "ctx context.Context, req CreateSecurityGroupRequest",
+        "return": " (*CreateSecurityGroupResponse, error)",
+        "path": "SecurityGroupPath",
+        "method": "Post"
+      },
+      {
+        "name": "CloneSecurityGroup",
+        "args": "ctx context.Context, id int, req CloneSecurityGroupRequest",
+        "return": " (*CloneSecurityGroupResponse, error)",
+        "path": "SecurityGroupPath, id, \"clone\"",
+        "method": "Post"
+      }
+    ],
+    "service_template": [
+      {
+        "name": "DeleteTemplate",
+        "args": "ctx context.Context, id int",
+        "return": " error",
+        "path": "TemplatePath, id",
+        "method": "Delete"
+      },
+      {
+        "name": "Template",
+        "args": "ctx context.Context, id int",
+        "return": " (*TemplateResponse, error)",
+        "path": "TemplatePath, id",
+        "method": "Get"
+      },
+      {
+        "name": "Templates",
+        "args": "ctx context.Context",
+        "return": " (*TemplatesResponse, error)",
+        "path": "TemplatePath",
+        "method": "Get"
+      },
+      {
+        "name": "UpdateTemplate",
+        "args": "ctx context.Context, id int, req UpdateTemplateRequest",
+        "return": " (*UpdateTemplateResponse, error)",
+        "path": "TemplatePath, id",
+        "method": "Patch"
+      },
+      {
+        "name": "LockTemplate",
+        "args": "ctx context.Context, id int, req LockTemplateRequest",
+        "return": " (*LockTemplateResponse, error)",
+        "path": "TemplatePath, id, \"lock\"",
+        "method": "Patch"
+      },
+      {
+        "name": "InstantiateTemplate",
+        "args": "ctx context.Context, id int, req InstantiateTemplateRequest",
+        "return": " (*InstantiateTemplateResponse, error)",
+        "path": "TemplatePath, id, \"instantiate\"",
+        "method": "Patch"
+      },
+      {
+        "name": "RenameTemplate",
+        "args": "ctx context.Context, id int, req RenameTemplateRequest",
+        "return": " (*RenameTemplateResponse, error)",
+        "path": "TemplatePath, id, \"name\"",
+        "method": "Patch"
+      },
+      {
+        "name": "ChangeTemplateOwnership",
+        "args": "ctx context.Context, id int, req ChangeTemplateOwnershipRequest",
+        "return": " (*ChangeTemplateOwnershipResponse, error)",
+        "path": "TemplatePath, id, \"ownership\"",
+        "method": "Patch"
+      },
+      {
+        "name": "ChangeTemplatePermissions",
+        "args": "ctx context.Context, id int, req ChangeTemplatePermissionsRequest",
+        "return": " (*ChangeTemplatePermissionsResponse, error)",
+        "path": "TemplatePath, id, \"permissions\"",
+        "method": "Patch"
+      },
+      {
+        "name": "UnlockTemplate",
+        "args": "ctx context.Context, id int",
+        "return": " (*UnlockTemplateResponse, error)",
+        "path": "TemplatePath, id, \"unlock\"",
+        "method": "Patch"
+      },
+      {
+        "name": "CreateTemplate",
+        "args": "ctx context.Context, req CreateTemplateRequest",
+        "return": " (*CreateTemplateResponse, error)",
+        "path": "TemplatePath",
+        "method": "Post"
+      },
+      {
+        "name": "CloneTemplate",
+        "args": "ctx context.Context, id int, req CloneTemplateRequest",
+        "return": " (*CloneTemplateResponse, error)",
+        "path": "TemplatePath, id, \"clone\"",
+        "method": "Post"
+      }
+    ],
+    "service_group": [
+      {
+        "name": "DeleteGroup",
+        "args": "ctx context.Context, id int",
+        "return": " error",
+        "path": "GroupPath, id",
+        "method": "Delete"
+      },
+      {
+        "name": "DeleteGroupAdmin",
+        "args": "ctx context.Context, id, user int",
+        "return": " error",
+        "path": "GroupPath, id, \"admin\", user",
+        "method": "Delete"
+      },
+      {
+        "name": "Group",
+        "args": "ctx context.Context, id int",
+        "return": " (*GroupResponse, error)",
+        "path": "GroupPath, id",
+        "method": "Get"
+      },
+      {
+        "name": "Groups",
+        "args": "ctx context.Context",
+        "return": " (*GroupsResponse, error)",
+        "path": "GroupPath",
+        "method": "Get"
+      },
+      {
+        "name": "GroupQuota",
+        "args": "ctx context.Context",
+        "return": " (*GroupQuotaResponse, error)",
+        "path": "GroupPath, \"quota\"",
+        "method": "Get"
+      },
+      {
+        "name": "UpdateGroup",
+        "args": "ctx context.Context, id int, req UpdateGroupRequest",
+        "return": " (*UpdateGroupResponse, error)",
+        "path": "GroupPath, id",
+        "method": "Patch"
+      },
+      {
+        "name": "UpdateGroupQuota",
+        "args": "ctx context.Context, req UpdateGroupQuotaRequest",
+        "return": " (*UpdateGroupQuotaResponse, error)",
+        "path": "GroupPath, \"quota\"",
+        "method": "Patch"
+      },
+      {
+        "name": "CreateGroup",
+        "args": "ctx context.Context, req CreateGroupRequest",
+        "return": " (*CreateGroupResponse, error)",
+        "path": "GroupPath",
+        "method": "Post"
+      },
+      {
+        "name": "AddGroupAdmin",
+        "args": "ctx context.Context, id int, req AddGroupAdminRequest",
+        "return": " (*AddGroupAdminResponse, error)",
+        "path": "GroupPath, id, \"admin\"",
+        "method": "Post"
+      },
+      {
+        "name": "SetGroupQuota",
+        "args": "ctx context.Context, id int, req SetGroupQuotaRequest",
+        "return": " (*SetGroupQuotaResponse, error)",
+        "path": "GroupPath, id, \"quota\"",
+        "method": "Post"
+      }
+    ],
+    "service_market": [
+      {
+        "name": "DeleteMarket",
+        "args": "ctx context.Context, id int",
+        "return": " error",
+        "path": "MarketPath, id",
+        "method": "Delete"
+      },
+      {
+        "name": "DeleteMarketApp",
+        "args": "ctx context.Context, id, app int",
+        "return": " error",
+        "path": "MarketPath, id, \"app\", app",
+        "method": "Delete"
+      },
+      {
+        "name": "Market",
+        "args": "ctx context.Context, id int",
+        "return": " (*MarketResponse, error)",
+        "path": "MarketPath, id",
+        "method": "Get"
+      },
+      {
+        "name": "Markets",
+        "args": "ctx context.Context",
+        "return": " (*MarketsResponse, error)",
+        "path": "MarketPath",
+        "method": "Get"
+      },
+      {
+        "name": "MarketApp",
+        "args": "ctx context.Context, id int",
+        "return": " (*MarketAppResponse, error)",
+        "path": "MarketPath, \"app\", id",
+        "method": "Get"
+      },
+      {
+        "name": "MarketApps",
+        "args": "ctx context.Context",
+        "return": " (*MarketAppsResponse, error)",
+        "path": "MarketPath, \"app\"",
+        "method": "Get"
+      },
+      {
+        "name": "UpdateMarket",
+        "args": "ctx context.Context, id int, req UpdateMarketRequest",
+        "return": " (*UpdateMarketResponse, error)",
+        "path": "MarketPath, id",
+        "method": "Patch"
+      },
+      {
+        "name": "EnableMarket",
+        "args": "ctx context.Context, id int, req EnableMarketRequest",
+        "return": " (*EnableMarketResponse, error)",
+        "path": "MarketPath, id, \"enable\"",
+        "method": "Patch"
+      },
+      {
+        "name": "RenameMarket",
+        "args": "ctx context.Context, id int, req RenameMarketRequest",
+        "return": " (*RenameMarketResponse, error)",
+        "path": "MarketPath, id, \"name\"",
+        "method": "Patch"
+      },
+      {
+        "name": "ChangeMarketOwnership",
+        "args": "ctx context.Context, id int, req ChangeMarketOwnershipRequest",
+        "return": " (*ChangeMarketOwnershipResponse, error)",
+        "path": "MarketPath, id, \"ownership\"",
+        "method": "Patch"
+      },
+      {
+        "name": "ChangeMarketPermissions",
+        "args": "ctx context.Context, id int, req ChangeMarketPermissionsRequest",
+        "return": " (*ChangeMarketPermissionsResponse, error)",
+        "path": "MarketPath, id, \"permissions\"",
+        "method": "Patch"
+      },
+      {
+        "name": "UpdateMarketApp",
+        "args": "ctx context.Context, id, app int, req UpdateMarketAppRequest",
+        "return": " (*UpdateMarketAppResponse, error)",
+        "path": "MarketPath, id, \"app\", app",
+        "method": "Patch"
+      },
+      {
+        "name": "EnableMarketApp",
+        "args": "ctx context.Context, id, app int, req EnableMarketAppRequest",
+        "return": " (*EnableMarketAppResponse, error)",
+        "path": "MarketPath, id, \"app\", app, \"enable\"",
+        "method": "Patch"
+      },
+      {
+        "name": "LockMarketApp",
+        "args": "ctx context.Context, id, app int, req LockMarketAppRequest",
+        "return": " (*LockMarketAppResponse, error)",
+        "path": "MarketPath, id, \"app\", app, \"lock\"",
+        "method": "Patch"
+      },
+      {
+        "name": "RenameMarketApp",
+        "args": "ctx context.Context, id, app int, req RenameMarketAppRequest",
+        "return": " (*RenameMarketAppResponse, error)",
+        "path": "MarketPath, id, \"app\", app, \"name\"",
+        "method": "Patch"
+      },
+      {
+        "name": "ChangeMarketAppOwnership",
+        "args": "ctx context.Context, id, app int, req ChangeMarketAppOwnershipRequest",
+        "return": " (*ChangeMarketAppOwnershipResponse, error)",
+        "path": "MarketPath, id, \"app\", app, \"ownership\"",
+        "method": "Patch"
+      },
+      {
+        "name": "ChangeMarketAppPermissions",
+        "args": "ctx context.Context, id, app int, req ChangeMarketAppPermissionsRequest",
+        "return": " (*ChangeMarketAppPermissionsResponse, error)",
+        "path": "MarketPath, id, \"app\", app, \"permissions\"",
+        "method": "Patch"
+      },
+      {
+        "name": "UnlockMarketApp",
+        "args": "ctx context.Context, id, app int",
+        "return": " (*UnlockMarketAppResponse, error)",
+        "path": "MarketPath, id, \"app\", app, \"unlock\"",
+        "method": "Patch"
+      },
+      {
+        "name": "CreateMarket",
+        "args": "ctx context.Context, req CreateMarketRequest",
+        "return": " (*CreateMarketResponse, error)",
+        "path": "MarketPath",
+        "method": "Post"
+      },
+      {
+        "name": "CreateMarketApp",
+        "args": "ctx context.Context, id int, req CreateMarketAppRequest",
+        "return": " (*CreateMarketAppResponse, error)",
+        "path": "MarketPath, id, \"app\"",
+        "method": "Post"
+      }
+    ],
+    "service_router": [
+      {
+        "name": "DeleteRouterNIC",
+        "args": "ctx context.Context, id int",
+        "return": " error",
+        "path": "RouterPath, \"nic\", id",
+        "method": "Delete"
+      },
+      {
+        "name": "DeleteRouter",
+        "args": "ctx context.Context, id int",
+        "return": " error",
+        "path": "RouterPath, id",
+        "method": "Delete"
+      },
+      {
+        "name": "Router",
+        "args": "ctx context.Context, id int",
+        "return": " (*RouterResponse, error)",
+        "path": "RouterPath, id",
+        "method": "Get"
+      },
+      {
+        "name": "Routers",
+        "args": "ctx context.Context",
+        "return": " (*RoutersResponse, error)",
+        "path": "RouterPath",
+        "method": "Get"
+      },
+      {
+        "name": "UpdateRouter",
+        "args": "ctx context.Context, id int, req UpdateRouterRequest",
+        "return": " (*UpdateRouterResponse, error)",
+        "path": "RouterPath, id",
+        "method": "Patch"
+      },
+      {
+        "name": "InstantiateRouter",
+        "args": "ctx context.Context, id int, req InstantiateRouterRequest",
+        "return": " (*InstantiateRouterResponse, error)",
+        "path": "RouterPath, id, \"instantiate\"",
+        "method": "Patch"
+      },
+      {
+        "name": "LockRouter",
+        "args": "ctx context.Context, id int, req LockRouterRequest",
+        "return": " (*LockRouterResponse, error)",
+        "path": "RouterPath, id, \"lock\"",
+        "method": "Patch"
+      },
+      {
+        "name": "RenameRouter",
+        "args": "ctx context.Context, id int, req RenameRouterRequest",
+        "return": " (*RenameRouterResponse, error)",
+        "path": "RouterPath, id, \"name\"",
+        "method": "Patch"
+      },
+      {
+        "name": "ChangeRouterOwnership",
+        "args": "ctx context.Context, id int, req ChangeRouterOwnershipRequest",
+        "return": " (*ChangeRouterOwnershipResponse, error)",
+        "path": "RouterPath, id, \"ownership\"",
+        "method": "Patch"
+      },
+      {
+        "name": "ChangeRouterPermissions",
+        "args": "ctx context.Context, id int, req ChangeRouterPermissionsRequest",
+        "return": " (*ChangeRouterPermissionsResponse, error)",
+        "path": "RouterPath, id, \"permissions\"",
+        "method": "Patch"
+      },
+      {
+        "name": "UnlockRouter",
+        "args": "ctx context.Context, id int",
+        "return": " (*UnlockRouterResponse, error)",
+        "path": "RouterPath, id, \"unlock\"",
+        "method": "Patch"
+      },
+      {
+        "name": "CreateRouter",
+        "args": "ctx context.Context, req CreateRouterRequest",
+        "return": " (*CreateRouterResponse, error)",
+        "path": "RouterPath",
+        "method": "Post"
+      },
+      {
+        "name": "CreateRouterNIC",
+        "args": "ctx context.Context, id int, req CreateRouterNICRequest",
+        "return": " (*CreateRouterNICResponse, error)",
+        "path": "RouterPath, id, \"nic\"",
+        "method": "Post"
+      }
+    ]
+  },
+  "request_fields": {
+    "CreateACLRequest": [
+      "user",
+      "resource",
+      "rights",
+      "zone"
+    ],
+    "CreateGroupRequest": [
+      "name"
+    ],
+    "UpdateGroupRequest": [
+      "template",
+      "merge"
+    ],
+    "AddGroupAdminRequest": [
+      "user"
+    ],
+    "SetGroupQuotaRequest": [
+      "template"
+    ],
+    "UpdateGroupQuotaRequest": [
+      "template"
+    ],
+    "CreateHostRequest": [
+      "hostname",
+      "info_manager",
+      "vm_manager",
+      "cluster"
+    ],
+    "SetHostStatusRequest": [
+      "status"
+    ],
+    "UpdateHostRequest": [
+      "template",
+      "merge"
+    ],
+    "RenameHostRequest": [
+      "hostname"
+    ],
+    "CreateImageRequest": [
+      "template",
+      "datastore",
+      "enforce_capacity"
+    ],
+    "CloneImageRequest": [
+      "name",
+      "datastore"
+    ],
+    "EnableImageRequest": [
+      "enable"
+    ],
+    "SetImagePersistentRequest": [
+      "persistent"
+    ],
+    "ChangeImageTypeRequest": [
+      "type"
+    ],
+    "UpdateImageRequest": [
+      "template",
+      "merge"
+    ],
+    "ChangeImagePermissionsRequest": [
+      "permissions"
+    ],
+    "ChangeImageOwnershipRequest": [
+      "user",
+      "group"
+    ],
+    "RenameImageRequest": [
+      "name"
+    ],
+    "LockImageRequest": [
+      "level",
+      "test"
+    ],
+    "CreateInstanceRequest": [
+      "template",
+      "pending"
+    ],
+    "SetInstanceActionRequest": [
+      "action"
+    ],
+    "UpdateInstanceConfigRequest": [
+      "template",
+      "merge"
+    ],
+    "DeployInstanceRequest": [
+      "host",
+      "enforce",
+      "datastore",
+      "template"
+    ],
+    "CreateInstanceDiskRequest": [
+      "disk"
+    ],
+    "CreateInstanceDiskImageRequest": [
+      "name",
+      "image_type",
+      "snapshot"
+    ],
+    "ResizeInstanceDiskRequest": [
+      "size"
+    ],
+    "CreateInstanceDiskSnapshotRequest": [
+      "description"
+    ],
+    "RenameInstanceDiskSnapshotRequest": [
+      "name"
+    ],
+    "LockInstanceRequest": [
+      "level",
+      "test"
+    ],
+    "MoveInstanceRequest": [
+      "host",
+      "live_migrate",
+      "enforce_capacity",
+      "migration_type"
+    ],
+    "RenameInstanceRequest": [
+      "name"
+    ],
+    "CreateInstanceNICRequest": [
+      "nic"
+    ],
+    "ChangeInstanceOwnershipRequest": [
+      "user",
+      "group"
+    ],
+    "ChangeInstancePermissionsRequest": [
+      "permissions"
+    ],
+    "RecoverInstanceRequest": [
+      "operation"
+    ],
+    "AddInstanceScheduleRequest": [
+      "template"
+    ],
+    "UpdateInstanceScheduleRequest": [
+      "action",
+      "template"
+    ],
+    "CalculateInstancesShowbackRequest": [
+      "month",
+      "year"
+    ],
+    "ResizeInstanceRequest": [
+      "template",
+      "enforce_capacity"
+    ],
+    "CreateInstanceSnapshotRequest": [
+      "snapshot"
+    ],
+    "UpdateInstanceTemplateRequest": [
+      "template",
+      "merge"
+    ],
+    "CreateSecurityGroupRequest": [
+      "template"
+    ],
+    "CloneSecurityGroupRequest": [
+      "name"
+    ],
+    "UpdateSecurityGroupRequest": [
+      "template",
+      "merge"
+    ],
+    "CommitSecurityGroupRequest": [
+      "all"
+    ],
+    "ChangeSecurityGroupPermissionsRequest": [
+      "perms"
+    ],
+    "ChangeSecurityGroupOwnershipRequest": [
+      "user",
+      "group"
+    ],
+    "RenameSecurityGroupRequest": [
+      "name"
+    ],
+    "CreateTemplateRequest": [
+      "data"
+    ],
+    "CloneTemplateRequest": [
+      "name",
+      "disk"
+    ],
+    "InstantiateTemplateRequest": [
+      "name",
+      "data",
+      "hold",
+      "disk_copy"
+    ],
+    "UpdateTemplateRequest": [
+      "data",
+      "merge"
+    ],
+    "ChangeTemplatePermissionsRequest": [
+      "permissions",
+      "disk"
+    ],
+    "ChangeTemplateOwnershipRequest": [
+      "user",
+      "group"
+    ],
+    "RenameTemplateRequest": [
+      "name"
+    ],
+    "LockTemplateRequest": [
+      "level",
+      "test"
+    ],
+    "CreateUserRequest": [
+      "username",
+      "password",
+      "auth",
+      "gids"
+    ],
+    "ChangeUserPasswordRequest": [
+      "password"
+    ],
+    "UserLoginRequest": [
+      "username",
+      "token",
+      "duration",
+      "group"
+    ],
+    "UpdateUserRequest": [
+      "template",
+      "merge"
+    ],
+    "ChangeUserAuthRequest": [
+      "driver",
+      "password"
+    ],
+    "SetUserQuotaRequest": [
+      "template"
+    ],
+    "EnableUserRequest": [
+      "enable"
+    ],
+    "UpdateDefaultUserQuotaRequest": [
+      "template"
+    ],
+    "CreateInstanceGroupRequest": [
+      "template"
+    ],
+    "UpdateInstanceGroupRequest": [
+      "template",
+      "merge"
+    ],
+    "ChangeInstanceGroupOwnershipRequest": [
+      "user",
+      "group"
+    ],
+    "ChangeInstanceGroupPermissionsRequest": [
+      "permissions"
+    ],
+    "RenameInstanceGroupRequest": [
+      "name"
+    ],
+    "LockInstanceGroupRequest": [
+      "level",
+      "test"
+    ],
+    "ChangeMarketAppOwnershipRequest": [
+      "user",
+      "group"
+    ],
+    "ChangeMarketOwnershipRequest": [
+      "user",
+      "group"
+    ],
+    "ChangeMarketAppPermissionsRequest": [
+      "permissions"
+    ],
+    "ChangeMarketPermissionsRequest": [
+      "permissions"
+    ],
+    "CreateMarketRequest": [
+      "template"
+    ],
+    "CreateMarketAppRequest": [
+      "template"
+    ],
+    "EnableMarketAppRequest": [
+      "enable"
+    ],
+    "EnableMarketRequest": [
+      "enable"
+    ],
+    "LockMarketAppRequest": [
+      "level",
+      "test"
+    ],
+    "UpdateMarketAppRequest": [
+      "template",
+      "merge"
+    ],
+    "UpdateMarketRequest": [
+      "template",
+      "merge"
+    ],
+    "RenameMarketAppRequest": [
+      "name"
+    ],
+    "RenameMarketRequest": [
+      "name"
+    ],
+    "CreateNetworkRequest": [
+      "template",
+      "cluster"
+    ],
+    "AddNetworkAddressRangeRequest": [
+      "template"
+    ],
+    "UpdateNetworkAddressRangeRequest": [
+      "template"
+    ],
+    "ReserveNetworkRequest": [
+      "template"
+    ],
+    "HoldNetworkRequest": [
+      "template"
+    ],
+    "ReleaseNetworkRequest": [
+      "template"
+    ],
+    "UpdateNetworkRequest": [
+      "template",
+      "merge"
+    ],
+    "ChangeNetworkPermissionsRequest": [
+      "permissions"
+    ],
+    "ChangeNetworkOwnershipRequest": [
+      "user",
+      "group"
+    ],
+    "RenameNetworkRequest": [
+      "name"
+    ],
+    "LockNetworkRequest": [
+      "level",
+      "test"
+    ],
+    "RecoverNetworkRequest": [
+      "recovery"
+    ],
+    "CreateNetworkTemplateRequest": [
+      "template"
+    ],
+    "CloneNetworkTemplateRequest": [
+      "name"
+    ],
+    "InstantiateNetworkTemplateRequest": [
+      "name",
+      "extra"
+    ],
+    "UpdateNetworkTemplateRequest": [
+      "template",
+      "merge"
+    ],
+    "ChangeNetworkTemplatePermissionsRequest": [
+      "permissions"
+    ],
+    "ChangeNetworkTemplateOwnershipRequest": [
+      "user",
+      "group"
+    ],
+    "RenameNetworkTemplateRequest": [
+      "name"
+    ],
+    "LockNetworkTemplateRequest": [
+      "level",
+      "test"
+    ],
+    "CreateRouterRequest": [
+      "template"
+    ],
+    "InstantiateRouterRequest": [
+      "instances",
+      "instance_template",
+      "name",
+      "pending",
+      "extra"
+    ],
+    "CreateRouterNICRequest": [
+      "template"
+    ],
+    "UpdateRouterRequest": [
+      "template",
+      "merge"
+    ],
+    "ChangeRouterPermissionsRequest": [
+      "permissions"
+    ],
+    "ChangeRouterOwnershipRequest": [
+      "user",
+      "group"
+    ],
+    "RenameRouterRequest": [
+      "name"
+    ],
+    "LockRouterRequest": [
+      "level",
+      "test"
+    ]
+  }
+}

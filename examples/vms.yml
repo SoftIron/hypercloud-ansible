@@ -1,0 +1,25 @@
+---
+- name: Query HyperCloud
+  hosts: localhost
+  connection: local
+  gather_facts: false
+  vars:
+    ansible_python_interpreter: "{{ ansible_playbook_python }}"
+    hypercloud_url: "{{ lookup('ansible.builtin.env', 'HYPERCLOUD_URL') }}"
+    hypercloud_username: "{{ lookup('ansible.builtin.env', 'HYPERCLOUD_USERNAME') }}"
+    hypercloud_password: "{{ lookup('ansible.builtin.env', 'HYPERCLOUD_PASSWORD') }}"
+  tasks:
+    - name: List virtual machines
+      hypercloud.ansible.hypercloud_vm:
+        api_url: "{{ hypercloud_url }}"
+        username: "{{ hypercloud_username }}"
+        password: "{{ hypercloud_password }}"
+        validate_certs: "{{ hypercloud_validate_certs | default(true) | bool }}"
+      register: result
+
+    - name: Show VM names and states
+      ansible.builtin.debug:
+        msg: "{{ item.id }}: {{ item.name }} ({{ item.state }}, {{ item.lcm_state }})"
+      loop: "{{ result.vms }}"
+      loop_control:
+        label: "{{ item.name }}"

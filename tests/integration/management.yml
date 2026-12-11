@@ -1,0 +1,110 @@
+---
+- name: Verify Phase 4 resource lifecycle using a new disposable group
+  hosts: localhost
+  connection: local
+  gather_facts: false
+  vars:
+    ansible_python_interpreter: "{{ ansible_playbook_python }}"
+  module_defaults:
+    hypercloud.ansible.group:
+      validate_certs: "{{ hypercloud_validate_certs | default(true) | bool }}"
+    hypercloud.ansible.group_info:
+      validate_certs: "{{ hypercloud_validate_certs | default(true) | bool }}"
+  tasks:
+    - name: Require an explicit disposable group name and opt-in
+      ansible.builtin.assert:
+        that:
+          - hypercloud_phase4_test | default(false) | bool
+          - hypercloud_test_group_name is defined
+          - (hypercloud_test_group_name | default('')).startswith('ansible-test-')
+          - not ansible_check_mode
+        fail_msg: Set hypercloud_phase4_test=true and a fresh hypercloud_test_group_name starting with ansible-test-.
+    - name: Refuse to change an existing group
+      hypercloud.ansible.group_info:
+        name: "{{ hypercloud_test_group_name }}"
+      register: existing
+    - ansible.builtin.assert:
+        that: existing.groups | length == 0
+        fail_msg: Choose a fresh name; this test never takes over an existing group.
+    - name: Predict creation
+      hypercloud.ansible.group:
+        name: "{{ hypercloud_test_group_name }}"
+      check_mode: true
+      register: prediction
+    - ansible.builtin.assert:
+        that:
+          - prediction.changed
+          - not prediction.submitted
+          - prediction.resource_id == none
+    - name: Exercise lifecycle with guarded cleanup
+      block:
+        - name: Create the group
+          hypercloud.ansible.group:
+            name: "{{ hypercloud_test_group_name }}"
+          register: created
+        - name: Independently verify the new ID and name
+          hypercloud.ansible.group_info:
+            resource_id: "{{ created.resource_id }}"
+          register: verified
+        - ansible.builtin.assert:
+            that:
+              - verified.groups | length == 1
+              - verified.groups[0].name == hypercloud_test_group_name
+        - ansible.builtin.set_fact:
+            phase4_cleanup_id: "{{ created.resource_id }}"
+        - name: Repeat creation
+          hypercloud.ansible.group:
+            name: "{{ hypercloud_test_group_name }}"
+          register: repeated
+        - ansible.builtin.assert:
+            that:
+              - created.changed
+              - created.completed
+              - not repeated.changed
+        - name: Update managed metadata
+          hypercloud.ansible.group:
+            resource_id: "{{ created.resource_id }}"
+            attributes:
+              ANSIBLE_PHASE4_TEST: verified
+          register: updated
+        - name: Repeat metadata update
+          hypercloud.ansible.group:
+            resource_id: "{{ created.resource_id }}"
+            attributes:
+              ANSIBLE_PHASE4_TEST: verified
+          register: repeated_update
+        - ansible.builtin.assert:
+            that:
+              - updated.changed
+              - updated.completed
+              - not repeated_update.changed
+        - name: Predict deletion
+          hypercloud.ansible.group:
+            resource_id: "{{ created.resource_id }}"
+            state: absent
+          check_mode: true
+          register: deletion_prediction
+        - ansible.builtin.assert:
+            that:
+              - deletion_prediction.changed
+              - not deletion_prediction.submitted
+        - name: Delete the new group
+          hypercloud.ansible.group:
+            resource_id: "{{ created.resource_id }}"
+            state: absent
+          register: deleted
+        - name: Repeat deletion
+          hypercloud.ansible.group:
+            resource_id: "{{ created.resource_id }}"
+            state: absent
+          register: repeated_delete
+        - ansible.builtin.assert:
+            that:
+              - deleted.completed
+              - not repeated_delete.changed
+      always:
+        - name: Clean up only the independently verified new group
+          hypercloud.ansible.group:
+            resource_id: "{{ phase4_cleanup_id }}"
+            state: absent
+          when: phase4_cleanup_id is defined

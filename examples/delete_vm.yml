@@ -1,0 +1,25 @@
+---
+- name: Delete an explicitly selected disposable VM
+  hosts: localhost
+  connection: local
+  gather_facts: false
+  vars:
+    ansible_python_interpreter: "{{ ansible_playbook_python }}"
+  tasks:
+    - name: Require an explicit VM ID
+      ansible.builtin.assert:
+        that: hypercloud_vm_id is defined
+        fail_msg: Set hypercloud_vm_id to the ID of the disposable VM to remove.
+    - name: Ensure the selected VM is absent using the requested disk policy
+      hypercloud.ansible.vm:
+        vm_id: "{{ hypercloud_vm_id }}"
+        state: absent
+        disk_policy: "{{ hypercloud_disk_policy | default('preserve_persistent') }}"
+        validate_certs: "{{ hypercloud_validate_certs | default(true) | bool }}"
+      register: deletion
+    - name: Show deletion completion
+      ansible.builtin.debug:
+        msg:
+          vm_id: "{{ deletion.vm_id }}"
+          changed: "{{ deletion.changed }}"
+          completed: "{{ deletion.completed }}"

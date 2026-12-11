@@ -1,0 +1,28 @@
+---
+- name: Discover VMs and manage an explicitly selected VM
+  hosts: localhost
+  connection: local
+  gather_facts: false
+  vars:
+    ansible_python_interpreter: "{{ ansible_playbook_python }}"
+  tasks:
+    - name: Discover virtual machines
+      hypercloud.ansible.vm_info:
+        validate_certs: "{{ hypercloud_validate_certs | default(true) | bool }}"
+      register: discovery
+
+    - name: Show VM IDs and names
+      ansible.builtin.debug:
+        msg: "{{ item.id }}: {{ item.name }}"
+      loop: "{{ discovery.vms }}"
+      loop_control:
+        label: "{{ item.name }}"
+
+    - name: Ensure the selected VM is running
+      hypercloud.ansible.vm_power:
+        vm_id: "{{ hypercloud_vm_id }}"
+        state: running
+        wait_timeout: 300
+        poll_interval: 2
+        validate_certs: "{{ hypercloud_validate_certs | default(true) | bool }}"
+      when: hypercloud_vm_id is defined

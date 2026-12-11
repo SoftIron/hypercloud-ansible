@@ -1,0 +1,6 @@
+minor_changes:
+  - Add focused VM disk, NIC, snapshot, disk snapshot, schedule, and migration modules.
+  - Add template, image, network, security group, router, marketplace, and marketplace application lifecycle modules.
+  - Add user/group lifecycle, secondary membership, ownership, permissions, quotas, encoded ACL, and host status modules.
+  - Add seven discovery modules, bounded configuration polling, check mode, partial-progress reporting, and explicit uncertain mutation handling.
+  - Add installed-module HTTPS lifecycle acceptance tests and an opt-in disposable-group live test.

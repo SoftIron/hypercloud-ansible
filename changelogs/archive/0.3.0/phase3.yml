@@ -1,0 +1,5 @@
+minor_changes:
+  - Add template_info, network_info, image_info, and datastore_info discovery modules with v2 response envelopes.
+  - Add vm provisioning with template inheritance, scoped identity lookup, sizing and user-template updates, and explicit termination disk policy.
+  - Add creation-time contextualization, SSH-key and startup-script overrides, redacted diffs, and disruption-controlled resizing.
+  - Add an offline provisioning lifecycle harness and an opt-in live create/update/delete acceptance test.

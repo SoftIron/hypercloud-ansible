@@ -1,0 +1,5 @@
+minor_changes:
+  - Add vm_info for read-only VM discovery and vm_power for desired power states.
+  - Add bounded state polling, transition handling, final observations, and mutation context on failures.
+  - Preserve the existing hypercloud_vm module and its submission-only interface.
+  - Verify named state enums against pinned public Manifold v2 bindings and add opt-in live power tests.

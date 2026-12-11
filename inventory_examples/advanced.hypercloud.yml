@@ -1,0 +1,27 @@
+---
+# Copy/edit locally; keep credentials in HYPERCLOUD_* environment variables.
+plugin: hypercloud.ansible.hypercloud
+validate_certs: true
+include_vms: true
+include_hosts: false
+hostname_format: id
+vm_filters:
+  state: active
+include_fields:
+  - state
+  - group_id
+  - template.nic
+address_fields:
+  - template.nic.0.ip
+compose:
+  ansible_user: "'clouduser'"
+groups:
+  running: hypercloud_vm.state == 'active'
+keyed_groups:
+  - key: hypercloud_vm.state
+    prefix: state
+strict: true
+cache: true
+cache_plugin: ansible.builtin.jsonfile
+cache_connection: .inventory_cache
+cache_timeout: 300

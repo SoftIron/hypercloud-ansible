@@ -1,0 +1,3 @@
+-r requirements.txt
+pytest
+antsibull-changelog==0.35.1

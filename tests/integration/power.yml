@@ -1,0 +1,9 @@
+---
+- name: Verify live HyperCloud power operations on a disposable VM
+  hosts: localhost
+  connection: local
+  gather_facts: false
+  vars:
+    ansible_python_interpreter: "{{ ansible_playbook_python }}"
+  tasks:
+    - ansible.builtin.import_tasks: targets/vm_power/tasks/main.yml

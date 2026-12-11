@@ -1,0 +1,7 @@
+---
+# Copy to examples/group_vars/all.yml if you do not already have that file.
+# Example playbooks load that local file; it is excluded from Git and builds.
+# Credentials come from HYPERCLOUD_* environment variables, not this sample.
+hypercloud_validate_certs: true
+# A trusted self-signed lab can use false while arranging certificate trust.
+# Inventory has its own literal validate_certs setting in its YAML source.

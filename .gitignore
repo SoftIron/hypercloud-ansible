@@ -1,0 +1,14 @@
+.venv/
+.venv-ansible/
+__pycache__/
+*.pyc
+ACLs.md
+HyperShell/
+Progress_Tracker.xlsx
+Update-HyperShellDocs.ps1
+docs/HyperShell_Functions.html
+docs/HyperShell_Functions.json
+docs/HyperShell_Functions.md
+docs/HyperShell_Functions.xlsx
+docs/HyperShell_Functions2.html
+dist/

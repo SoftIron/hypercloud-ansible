@@ -1,0 +1,41 @@
+namespace: hypercloud
+name: ansible
+version: 0.5.0
+readme: README.md
+authors:
+  - SoftIron <releases@softiron.com>
+description: Manage HyperCloud infrastructure, tenants, and inventory through the Manifold API.
+license:
+  - GPL-3.0-or-later
+repository: https://github.com/SoftIron/hypercloud-ansible
+homepage: https://github.com/SoftIron/hypercloud-ansible
+issues: https://github.com/SoftIron/hypercloud-ansible/issues
+documentation: https://github.com/SoftIron/hypercloud-ansible/blob/main/docs/GettingStarted.md
+tags:
+  - cloud
+  - infrastructure
+  - virtualization
+dependencies: {}
+build_ignore:
+  - .git
+  - .github
+  - .codex
+  - .agents
+  - .venv
+  - .venv-ansible
+  - _hypershell
+  - library
+  - inventory_plugins
+  - ansible.cfg
+  - '*.tar.gz'
+  - __pycache__
+  - tests/output
+  - examples/group_vars
+  - inventory_examples/local.hypercloud.yml
+  - test.txt
+  - dist
+  - .inventory_cache
+  - .cache
+  - .env
+  - .aws
+  - changelogs/.plugin-cache.yaml

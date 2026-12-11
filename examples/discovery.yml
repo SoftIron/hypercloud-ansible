@@ -1,0 +1,36 @@
+---
+- name: Discover provisioning resources
+  hosts: localhost
+  connection: local
+  gather_facts: false
+  vars:
+    ansible_python_interpreter: "{{ ansible_playbook_python }}"
+  tasks:
+    - name: List templates
+      hypercloud.ansible.template_info:
+        validate_certs: "{{ hypercloud_validate_certs | default(true) | bool }}"
+      register: templates
+    - name: Show template IDs and names
+      ansible.builtin.debug:
+        msg: "{{ item.id }}: {{ item.name }}"
+      loop: "{{ templates.templates }}"
+      loop_control:
+        label: "{{ item.name }}"
+    - name: List networks
+      hypercloud.ansible.network_info:
+        validate_certs: "{{ hypercloud_validate_certs | default(true) | bool }}"
+      register: networks
+    - name: List images
+      hypercloud.ansible.image_info:
+        validate_certs: "{{ hypercloud_validate_certs | default(true) | bool }}"
+      register: images
+    - name: List datastores
+      hypercloud.ansible.datastore_info:
+        validate_certs: "{{ hypercloud_validate_certs | default(true) | bool }}"
+      register: datastores
+    - name: Show resource counts
+      ansible.builtin.debug:
+        msg:
+          networks: "{{ networks.networks | length }}"
+          images: "{{ images.images | length }}"
+          datastores: "{{ datastores.datastores | length }}"

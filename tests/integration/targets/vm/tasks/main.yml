@@ -1,0 +1,103 @@
+---
+- name: Require a test template and a distinctive new VM name
+  ansible.builtin.assert:
+    that:
+      - hypercloud_test_template_id is defined
+      - hypercloud_test_vm_name is defined
+- name: Require the test naming prefix
+  ansible.builtin.assert:
+    that:
+      - hypercloud_test_vm_name is match('^ansible-test-.+')
+- name: Verify this test will create a new VM
+  hypercloud.ansible.vm_info:
+    name: "{{ hypercloud_test_vm_name }}"
+    validate_certs: "{{ hypercloud_test_validate_certs | default(true) | bool }}"
+  register: initial
+- name: Refuse to adopt an existing VM
+  ansible.builtin.assert:
+    that:
+      - initial.vms | rejectattr('state', 'equalto', 'done') | list | length == 0
+- name: Exercise provisioning and clean up only a successfully verified new VM
+  block:
+    - name: Predict creation
+      hypercloud.ansible.vm:
+        name: "{{ hypercloud_test_vm_name }}"
+        template_id: "{{ hypercloud_test_template_id }}"
+        validate_certs: "{{ hypercloud_test_validate_certs | default(true) | bool }}"
+      check_mode: true
+      register: predicted
+    - name: Create the VM
+      hypercloud.ansible.vm:
+        name: "{{ hypercloud_test_vm_name }}"
+        template_id: "{{ hypercloud_test_template_id }}"
+        validate_certs: "{{ hypercloud_test_validate_certs | default(true) | bool }}"
+      register: created
+    - name: Repeat creation configuration
+      hypercloud.ansible.vm:
+        name: "{{ hypercloud_test_vm_name }}"
+        template_id: "{{ hypercloud_test_template_id }}"
+        validate_certs: "{{ hypercloud_test_validate_certs | default(true) | bool }}"
+      register: repeated
+    - name: Check creation and idempotency
+      ansible.builtin.assert:
+        that:
+          - predicted.changed
+          - not predicted.submitted
+          - created.completed
+          - created.changed
+          - not repeated.changed
+          - created.vm_id == repeated.vm_id
+          - created.vm.template.memory is defined
+          - created.vm.template.memory | int > 0
+    - name: Increase memory and permit required shutdown
+      hypercloud.ansible.vm:
+        vm_id: "{{ created.vm_id }}"
+        memory: "{{ (created.vm.template.memory | int) + 128 }}"
+        allow_shutdown: true
+        validate_certs: "{{ hypercloud_test_validate_certs | default(true) | bool }}"
+      register: updated
+    - name: Repeat the memory update
+      hypercloud.ansible.vm:
+        vm_id: "{{ created.vm_id }}"
+        memory: "{{ (created.vm.template.memory | int) + 128 }}"
+        allow_shutdown: true
+        validate_certs: "{{ hypercloud_test_validate_certs | default(true) | bool }}"
+      register: repeated_update
+    - name: Check update completion and idempotency
+      ansible.builtin.assert:
+        that:
+          - updated.completed
+          - updated.changed
+          - not repeated_update.changed
+    - name: Remove the test VM and permit disposal of its nonpersistent disks
+      hypercloud.ansible.vm:
+        vm_id: "{{ created.vm_id }}"
+        state: absent
+        disk_policy: discard_nonpersistent
+        validate_certs: "{{ hypercloud_test_validate_certs | default(true) | bool }}"
+      register: deleted
+    - name: Repeat deletion
+      hypercloud.ansible.vm:
+        vm_id: "{{ created.vm_id }}"
+        state: absent
+        disk_policy: discard_nonpersistent
+        validate_certs: "{{ hypercloud_test_validate_certs | default(true) | bool }}"
+      register: repeated_delete
+    - name: Check deletion completion and idempotency
+      ansible.builtin.assert:
+        that:
+          - deleted.completed
+          - deleted.changed
+          - not repeated_delete.changed
+  always:
+    - name: Clean up a successfully created test VM
+      hypercloud.ansible.vm:
+        vm_id: "{{ created.vm_id }}"
+        state: absent
+        disk_policy: discard_nonpersistent
+        validate_certs: "{{ hypercloud_test_validate_certs | default(true) | bool }}"
+      when:
+        - created is defined
+        - created is succeeded
+        - created.vm_id is not none
+        - created.completed

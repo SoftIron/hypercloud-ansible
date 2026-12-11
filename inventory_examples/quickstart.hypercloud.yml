@@ -1,0 +1,9 @@
+---
+# Copy to inventory_examples/local.hypercloud.yml for your local configuration.
+# Credentials are read from HYPERCLOUD_URL and either username/password or token.
+plugin: hypercloud.ansible.hypercloud
+validate_certs: true
+include_vms: true
+# Enable only if you also want physical hosts and have host read permission.
+include_hosts: false
+hostname_format: id

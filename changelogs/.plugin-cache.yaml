@@ -1,0 +1,203 @@
+objects:
+  role: {}
+plugins:
+  become: {}
+  cache: {}
+  callback: {}
+  cliconf: {}
+  connection: {}
+  filter: {}
+  httpapi: {}
+  inventory:
+    hypercloud:
+      description: Build inventory from HyperCloud Manifold hosts and instances
+      name: hypercloud
+      version_added: 0.1.0
+  lookup: {}
+  module:
+    acl:
+      description: Manage HyperCloud acl
+      name: acl
+      namespace: ''
+      version_added: 0.4.0
+    datastore_info:
+      description: Discover HyperCloud datastores
+      name: datastore_info
+      namespace: ''
+      version_added: 0.3.0
+    group:
+      description: Manage HyperCloud group
+      name: group
+      namespace: ''
+      version_added: 0.4.0
+    group_info:
+      description: Discover HyperCloud groups
+      name: group_info
+      namespace: ''
+      version_added: 0.4.0
+    host:
+      description: Manage HyperCloud host
+      name: host
+      namespace: ''
+      version_added: 0.4.0
+    host_info:
+      description: Discover HyperCloud hosts
+      name: host_info
+      namespace: ''
+      version_added: 0.4.0
+    hypercloud_vm:
+      description: List HyperCloud VMs and manage their power state
+      name: hypercloud_vm
+      namespace: ''
+      version_added: 0.1.0
+    image:
+      description: Manage HyperCloud image
+      name: image
+      namespace: ''
+      version_added: 0.4.0
+    image_info:
+      description: Discover HyperCloud images
+      name: image_info
+      namespace: ''
+      version_added: 0.3.0
+    marketplace:
+      description: Manage HyperCloud marketplace
+      name: marketplace
+      namespace: ''
+      version_added: 0.4.0
+    marketplace_app:
+      description: Manage HyperCloud marketplace app
+      name: marketplace_app
+      namespace: ''
+      version_added: 0.4.0
+    marketplace_app_info:
+      description: Discover HyperCloud marketplace_apps
+      name: marketplace_app_info
+      namespace: ''
+      version_added: 0.4.0
+    marketplace_info:
+      description: Discover HyperCloud marketplaces
+      name: marketplace_info
+      namespace: ''
+      version_added: 0.4.0
+    network:
+      description: Manage HyperCloud network
+      name: network
+      namespace: ''
+      version_added: 0.4.0
+    network_info:
+      description: Discover HyperCloud networks
+      name: network_info
+      namespace: ''
+      version_added: 0.3.0
+    ownership:
+      description: Manage HyperCloud ownership
+      name: ownership
+      namespace: ''
+      version_added: 0.4.0
+    permissions:
+      description: Manage HyperCloud permissions
+      name: permissions
+      namespace: ''
+      version_added: 0.4.0
+    quota:
+      description: Manage HyperCloud quota
+      name: quota
+      namespace: ''
+      version_added: 0.4.0
+    router:
+      description: Manage HyperCloud router
+      name: router
+      namespace: ''
+      version_added: 0.4.0
+    router_info:
+      description: Discover HyperCloud routers
+      name: router_info
+      namespace: ''
+      version_added: 0.4.0
+    security_group:
+      description: Manage HyperCloud security group
+      name: security_group
+      namespace: ''
+      version_added: 0.4.0
+    security_group_info:
+      description: Discover HyperCloud security_groups
+      name: security_group_info
+      namespace: ''
+      version_added: 0.4.0
+    template:
+      description: Manage HyperCloud template
+      name: template
+      namespace: ''
+      version_added: 0.4.0
+    template_info:
+      description: Discover HyperCloud templates
+      name: template_info
+      namespace: ''
+      version_added: 0.3.0
+    user:
+      description: Manage HyperCloud user
+      name: user
+      namespace: ''
+      version_added: 0.4.0
+    user_group:
+      description: Manage HyperCloud user group
+      name: user_group
+      namespace: ''
+      version_added: 0.4.0
+    user_info:
+      description: Discover HyperCloud users
+      name: user_info
+      namespace: ''
+      version_added: 0.4.0
+    vm:
+      description: Provision and reconcile HyperCloud VMs
+      name: vm
+      namespace: ''
+      version_added: 0.3.0
+    vm_disk:
+      description: Manage HyperCloud vm disk
+      name: vm_disk
+      namespace: ''
+      version_added: 0.4.0
+    vm_disk_snapshot:
+      description: Manage HyperCloud vm disk snapshot
+      name: vm_disk_snapshot
+      namespace: ''
+      version_added: 0.4.0
+    vm_info:
+      description: Discover HyperCloud virtual machines
+      name: vm_info
+      namespace: ''
+      version_added: 0.2.0
+    vm_migrate:
+      description: Manage HyperCloud vm migrate
+      name: vm_migrate
+      namespace: ''
+      version_added: 0.4.0
+    vm_nic:
+      description: Manage HyperCloud vm nic
+      name: vm_nic
+      namespace: ''
+      version_added: 0.4.0
+    vm_power:
+      description: Manage HyperCloud VM power and wait for completion
+      name: vm_power
+      namespace: ''
+      version_added: 0.2.0
+    vm_schedule:
+      description: Manage HyperCloud vm schedule
+      name: vm_schedule
+      namespace: ''
+      version_added: 0.4.0
+    vm_snapshot:
+      description: Manage HyperCloud vm snapshot
+      name: vm_snapshot
+      namespace: ''
+      version_added: 0.4.0
+  netconf: {}
+  shell: {}
+  strategy: {}
+  test: {}
+  vars: {}
+version: 0.5.0
