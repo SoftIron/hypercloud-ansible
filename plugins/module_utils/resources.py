@@ -17,10 +17,11 @@ RESOURCE_KEYS = {
     'user': ('user', 'users'),
     'group': ('group', 'groups'),
     'host': ('host', 'hosts'),
+    'vm_group': ('instance_group', 'instance_groups'),
 }
 
 
-RESOURCE_PATHS = {'security_group': 'security-group', 'marketplace': 'market', 'marketplace_app': 'market/app'}
+RESOURCE_PATHS = {'security_group': 'security-group', 'vm_group': 'instance-group', 'marketplace': 'market', 'marketplace_app': 'market/app'}
 
 
 def in_scope(record, user_id=None, group_id=None):

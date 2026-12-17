@@ -40,6 +40,13 @@ EXTRAS = {
     'network': dict(cluster_id=option('int', 'Creation-only network cluster ID.')),
     'security_group': dict(source_id=option('int', 'Source security group to clone only when creating.'),
                            commit=option('bool', 'Commit updates to associated instances and observe propagation queues.', default=False)),
+    'vm_group': dict(roles=option('list', 'Roles to manage; ROLE vectors are sent in the order given.', elements='dict', options=dict(
+                         name=option('str', 'Role name.', required=True),
+                         policy=option('str', 'Placement policy among the role\'s VMs.', choices=['none', 'affined', 'anti_affined']),
+                         host_affined=option('list', 'Host IDs the role must run on.', elements='int'),
+                         host_anti_affined=option('list', 'Host IDs the role must avoid.', elements='int'))),
+                     affined=option('list', 'Role names that must be placed together.', elements='str'),
+                     anti_affined=option('list', 'Role names that must be placed apart.', elements='str')),
     'marketplace_app': dict(market_id=option('int', 'Parent marketplace ID for creation; existing parent is read and validated.')),
     'user': dict(target_password=option('str', 'New user password, distinct from the API login password.', no_log=True),
                  auth_driver=option('str', 'Creation-only authentication driver; defaults to core when creating.'),
@@ -115,8 +122,15 @@ def options(kind):
     return dict(**COMMON, **ADMIN[kind])
 
 
+def strip_descriptions(item):
+    result = {field: value for field, value in item.items() if field != 'description'}
+    if 'options' in result:
+        result['options'] = {key: strip_descriptions(value) for key, value in result['options'].items()}
+    return result
+
+
 def main(kind):
-    spec = {key: {field: value for field, value in item.items() if field != 'description'} for key, item in options(kind).items()}
+    spec = {key: strip_descriptions(item) for key, item in options(kind).items()}
     spec.update(connection_argument_spec())
     required = [['username', 'token']]
     if kind in SPECS:

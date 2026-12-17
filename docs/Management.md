@@ -25,6 +25,7 @@ ansible-doc hypercloud.ansible.template
 | `vm_nic` | Attach to a network; detach | Explicit stable MAC for allocation, or existing `item_id`; network/MAC changes require explicit detach/attach |
 | `template` | Create, merge attributes, rename, clone, delete | `disk_copy` is an explicit clone option, default false |
 | `image` | Create/import, merge attributes, rename, clone, delete, persistence | Import uses a server-accessible `PATH` and `datastore_id`; no local binary upload |
+| `vm_group` | Create, merge attributes and ROLE vectors, rename, delete VM (placement/affinity) groups via `/v2/cloud/instance-group` | Use `vm_group` on the `vm` module to place a new VM in a group; role matching is positional and offline-tested only |
 | `network`, `security_group`, `router` | Create, merge attributes, rename, delete | Security groups also clone and optionally commit updated rules; router replica and NIC lifecycle are not included |
 | `marketplace`, `marketplace_app` | Create, merge attributes, rename, delete | Application allocation requires `market_id`; existing parent is read and validated |
 | `vm_migrate` | Move a running VM to an existing host | Live by default; offline requires `allow_shutdown: true`; placement verified from latest history record |
@@ -37,7 +38,7 @@ ansible-doc hypercloud.ansible.template
 | `vm_snapshot`, `vm_disk_snapshot` | Create, delete, request restoration | Restore requires `wait: false` and always reports changed |
 | `vm_schedule` | Create, update, delete a scheduled action | Absolute Unix timestamps; select by action/time or existing `item_id` |
 
-New discovery modules are `security_group_info`, `router_info`, `marketplace_info`,
+New discovery modules are `vm_group_info`, `security_group_info`, `router_info`, `marketplace_info`,
 `marketplace_app_info`, `user_info`, `group_info`, and `host_info`. They support
 `resource_id`, exact `name`, and optional `user_id`/`group_id` owner filters.
 `user_info` recursively strips known password, login-token, RadosGW credential,

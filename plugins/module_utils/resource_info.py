@@ -21,7 +21,7 @@ def safe_user(value):
 
 
 def main(kind):
-    identifier = 'resource_id' if kind in ('security_group', 'router', 'marketplace', 'marketplace_app', 'user', 'group', 'host') else kind + '_id'
+    identifier = 'resource_id' if kind in ('security_group', 'router', 'marketplace', 'marketplace_app', 'user', 'group', 'host', 'vm_group') else kind + '_id'
     module = AnsibleModule(
         argument_spec=dict(**connection_argument_spec(), **{
             identifier: dict(type='int'), 'name': dict(type='str'),

@@ -9,7 +9,8 @@ short_description: Provision and reconcile HyperCloud VMs
 description:
   - Creates VMs through the Manifold v2 template-instantiation API.
   - Manages only supplied name, sizing, metadata, and future scheduling requirements.
-  - Inherits disks and NICs from the selected template; attachment and migration are separate operations.
+  - Inherits disks and NICs from the selected template unless O(nics) or O(disks) override them at creation.
+  - Attachment to existing VMs and migration are separate operations; see M(hypercloud.ansible.vm_nic) and M(hypercloud.ansible.vm_disk).
   - Existing VM context changes and automatic recreation are rejected.
 version_added: "0.3.0"
 extends_documentation_fragment:
@@ -75,6 +76,62 @@ options:
       - This is the HyperShell startup-script convention, not an automatic cloud-init user-data format.
       - Must match on subsequent runs. Its plaintext and encoded value are hidden.
     type: str
+  nics:
+    description:
+      - NICs for a new VM. When supplied, the list replaces every NIC defined by the template.
+      - Creation-only. On later runs the NIC count and observable fields must match; changes are rejected.
+    type: list
+    elements: dict
+    suboptions:
+      network_id:
+        description: Virtual network ID to attach.
+        type: int
+        required: true
+      security_groups:
+        description: Security group IDs applied to this NIC, in order.
+        type: list
+        elements: int
+      ip:
+        description: Requested IP address.
+        type: str
+      mac:
+        description: Requested MAC address.
+        type: str
+      model:
+        description: NIC model, such as C(virtio).
+        type: str
+  disks:
+    description:
+      - Disks for a new VM. When supplied, the list replaces every disk defined by the template, so list all disks wanted.
+      - Creation-only. On later runs the disk count and observable fields must match; use M(hypercloud.ansible.vm_disk) to grow disks.
+    type: list
+    elements: dict
+    suboptions:
+      image_id:
+        description: Image ID to clone or attach. Omit for a volatile disk, which requires O(disks[].size).
+        type: int
+      size:
+        description: Disk size in MiB. For an image-backed disk it overrides the image size.
+        type: int
+      target:
+        description: Device target such as C(vda).
+        type: str
+      persistent:
+        description: Whether the image is attached persistently.
+        type: bool
+  vm_group:
+    description:
+      - Place a new VM in an existing VM group (placement and affinity rules); create groups with M(hypercloud.ansible.vm_group).
+      - Creation-only. Sent as a C(VMGROUP) vector; a later run fails if the VM is observably in a different group.
+    type: dict
+    suboptions:
+      group_id:
+        description: VM group ID.
+        type: int
+        required: true
+      role:
+        description: Role name defined in the group. Required by the platform when the group defines roles.
+        type: str
   hold:
     description: Hold a newly instantiated VM. Used only for creation; does not enforce existing power state.
     type: bool
@@ -145,6 +202,28 @@ EXAMPLES = r'''
     vcpu: 2
     memory: 2048
   register: app
+
+- name: Create a VM with explicit networking, security groups, and disk sizes
+  hypercloud.ansible.vm:
+    name: web01
+    template_id: 42
+    nics:
+      - network_id: 5
+        security_groups: [0, 12]
+    disks:
+      - image_id: 17
+        size: 51200
+        target: vda
+      - size: 102400
+        target: vdb
+
+- name: Create a VM in an anti-affinity group
+  hypercloud.ansible.vm:
+    name: web02
+    template_id: 42
+    vm_group:
+      group_id: 9
+      role: web
 
 - name: Resize an existing VM with an explicit shutdown allowance
   hypercloud.ansible.vm:
@@ -220,6 +299,12 @@ def main():
             metadata=dict(type='dict', no_log=True), context=dict(type='dict', no_log=True),
             scheduling_requirements=dict(type='str'), datastore_requirements=dict(type='str'),
             ssh_public_key=dict(type='str', no_log=True), user_data=dict(type='str', no_log=True),
+            nics=dict(type='list', elements='dict', options=dict(
+                network_id=dict(type='int', required=True), security_groups=dict(type='list', elements='int'),
+                ip=dict(type='str'), mac=dict(type='str'), model=dict(type='str'))),
+            disks=dict(type='list', elements='dict', options=dict(
+                image_id=dict(type='int'), size=dict(type='int'), target=dict(type='str'), persistent=dict(type='bool'))),
+            vm_group=dict(type='dict', options=dict(group_id=dict(type='int', required=True), role=dict(type='str'))),
             hold=dict(type='bool', default=False), disk_copy=dict(type='bool', default=False),
             allow_shutdown=dict(type='bool', default=False), enforce_capacity=dict(type='bool', default=True),
             disk_policy=dict(type='str', default='preserve_persistent', choices=['preserve_persistent', 'discard_nonpersistent']),

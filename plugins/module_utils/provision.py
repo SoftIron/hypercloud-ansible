@@ -7,6 +7,7 @@ from ansible_collections.hypercloud.ansible.plugins.module_utils.exceptions impo
 from ansible_collections.hypercloud.ansible.plugins.module_utils.reconcile import desired_fields, differences, redacted, render, summary
 from ansible_collections.hypercloud.ansible.plugins.module_utils.resources import in_scope, resource_records, unique_vm
 from ansible_collections.hypercloud.ansible.plugins.module_utils.states import classify
+from ansible_collections.hypercloud.ansible.plugins.module_utils.template_data import matches, observed, render as render_vectors
 from ansible_collections.hypercloud.ansible.plugins.module_utils.wait import Deadline, WaitTimeout
 
 
@@ -32,6 +33,9 @@ class VMOperation:
         budget = Deadline(params.get('wait_timeout', 300), params.get('poll_interval', 2))
         self.deadline = budget if params.get('wait', True) and not check_mode else None
         self.desired = desired_fields(params) if params['state'] == 'present' else {}
+        self.nics = self._nics(params.get('nics'))
+        self.disks = self._disks(params.get('disks'))
+        self.vm_group = self._vm_group(params.get('vm_group'))
         for group in ('context', 'metadata'):
             for value in self.desired.get(group, {}).values():
                 client.remember_secret(value)
@@ -50,6 +54,93 @@ class VMOperation:
                 raise ManifoldError(key + ' must be finite and positive')
         if p.get('force', False) and p['state'] != 'absent':
             raise ManifoldError('force is supported only with state: absent')
+        if p['state'] == 'absent' and (p.get('nics') or p.get('disks') or p.get('vm_group')):
+            raise ManifoldError('nics, disks, and vm_group are supported only with state: present')
+
+    @staticmethod
+    def _nics(items):
+        result = []
+        for item in items or []:
+            network = item.get('network_id')
+            if network is None or network < 0:
+                raise ManifoldError('Each NIC requires a nonnegative network_id')
+            nic = dict(NETWORK_ID=str(network))
+            groups = item.get('security_groups')
+            if groups is not None:
+                if any(isinstance(g, bool) or g < 0 for g in groups):
+                    raise ManifoldError('security_groups must be nonnegative security group IDs')
+                # De-duplicate while preserving the caller's order.
+                nic['SECURITY_GROUPS'] = ','.join(str(g) for g in dict.fromkeys(groups))
+            for key in ('ip', 'mac', 'model'):
+                if item.get(key) is not None:
+                    if not str(item[key]).strip() or any(ord(char) < 32 for char in str(item[key])):
+                        raise ManifoldError('NIC ' + key + ' must be nonempty and contain no control characters')
+                    nic[key.upper()] = str(item[key])
+            result.append(nic)
+        return result
+
+    @staticmethod
+    def _vm_group(item):
+        if not item:
+            return []
+        if item.get('group_id') is None or item['group_id'] < 0:
+            raise ManifoldError('vm_group.group_id must be a nonnegative VM group ID')
+        group = dict(VMGROUP_ID=str(item['group_id']))
+        if item.get('role') is not None:
+            if not item['role'].strip() or any(ord(char) < 32 for char in item['role']):
+                raise ManifoldError('vm_group.role must be nonempty and contain no control characters')
+            group['ROLE'] = item['role']
+        return [group]
+
+    @staticmethod
+    def _disks(items):
+        result = []
+        for item in items or []:
+            image, size = item.get('image_id'), item.get('size')
+            if image is None and size is None:
+                raise ManifoldError('Each disk requires image_id, size, or both')
+            if image is not None and image < 0:
+                raise ManifoldError('Disk image_id must be nonnegative')
+            if size is not None and size <= 0:
+                raise ManifoldError('Disk size must be positive MiB')
+            disk = {}
+            if image is not None:
+                disk['IMAGE_ID'] = str(image)
+            if size is not None:
+                disk['SIZE'] = str(size)
+            if item.get('target') is not None:
+                if not str(item['target']).strip() or any(ord(char) < 32 for char in str(item['target'])):
+                    raise ManifoldError('Disk target must be nonempty and contain no control characters')
+                disk['TARGET'] = item['target']
+            if item.get('persistent') is not None:
+                disk['PERSISTENT'] = 'YES' if item['persistent'] else 'NO'
+            result.append(disk)
+        return result
+
+    def _verify_children(self, template):
+        for key in ('vmgroup', 'instance_group'):
+            records = template.get(key)
+            if self.vm_group and isinstance(records, list) and records and all(isinstance(r, dict) for r in records):
+                if not any(matches(observed(r), self.vm_group[0]) for r in records):
+                    raise ManifoldError('vm_group is creation-only; the existing VM belongs to a different group or role')
+        # NIC/DISK overrides apply only at instantiation. Compare observable fields
+        # on later runs so drift is reported rather than silently ignored.
+        for label, key, wanted in (('nics', 'nic', self.nics), ('disks', 'disk', self.disks)):
+            if not wanted:
+                continue
+            records = template.get(key) or []
+            if isinstance(records, dict):
+                records = [records]
+            if not isinstance(records, list) or len(records) != len(wanted):
+                raise ManifoldError(label + ' are creation-only; the existing VM has a different number of them')
+            for want, record in zip(wanted, records):
+                actual = observed(record) if isinstance(record, dict) else {}
+                comparable = {k: v for k, v in want.items() if k in actual}
+                if comparable.get('SECURITY_GROUPS') is not None:
+                    comparable['SECURITY_GROUPS'] = sorted(comparable['SECURITY_GROUPS'].split(','))
+                    actual['SECURITY_GROUPS'] = sorted(str(actual['SECURITY_GROUPS']).replace(' ', '').split(','))
+                if not matches(actual, comparable):
+                    raise ManifoldError(label + ' are creation-only; use vm_nic or vm_disk to change an existing VM')
 
     def result(self, completed=False, predicted=False):
         result = dict(changed=self.submitted or self.outcome_unknown or predicted,
@@ -154,11 +245,17 @@ class VMOperation:
             data['CONTEXT'] = self.desired['context']
         self.before = dict(exists=False)
         self.after = dict(exists=True, **self.desired)
+        # Supplying NIC/DISK replaces the template's whole list of that kind.
+        rendered = render(data)
+        vectors = {key: value for key, value in (('NIC', self.nics), ('DISK', self.disks), ('VMGROUP', self.vm_group)) if value}
+        if vectors:
+            rendered = '\n'.join(part for part in (rendered, render_vectors(vectors)) if part)
+            self.after.update({dict(NIC='nics', DISK='disks', VMGROUP='vm_group')[key]: value for key, value in vectors.items()})
         if self.check_mode:
             self.actions = ['create']
             return self.result(predicted=True)
         response = self._mutate('create', '/v2/cloud/template/{}/instantiate'.format(p['template_id']), dict(
-            name=p['name'], data=render(data), hold=p.get('hold', False), disk_copy=p.get('disk_copy', False),
+            name=p['name'], data=rendered, hold=p.get('hold', False), disk_copy=p.get('disk_copy', False),
         ))
         # The pinned deprecated v2 binding calls the returned VM ID "template";
         # current bindings use "instance". Verify identity before subsequent writes.
@@ -220,6 +317,7 @@ class VMOperation:
         origin = template.get('template_id')
         if p.get('template_id') is not None and str(origin) != str(p['template_id']):
             raise ManifoldError('Existing VM template origin differs or is unavailable; automatic recreation is not supported')
+        self._verify_children(template)
         current, changes = differences(self.vm, self.desired)
         if 'context' in changes:
             raise ManifoldError('context, user_data, and SSH keys are creation-only; in-place contextualization changes are not supported')

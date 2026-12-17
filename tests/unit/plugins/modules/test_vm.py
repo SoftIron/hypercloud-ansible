@@ -57,6 +57,56 @@ class ProvisionTests(unittest.TestCase):
         self.assertEqual(call.kwargs['method'], 'PATCH')
         self.assertEqual(call.kwargs['body'], dict(name='app', data='MEMORY = "1024"', hold=False, disk_copy=False))
 
+    def test_create_with_nics_security_groups_and_disk_sizes(self):
+        created = vm()
+        self.client.vms.side_effect = [[], [created]]
+        self.client.request.side_effect = [{'template': {'id': 42}}, {'instance': 7}]
+        nics = [dict(network_id=5, security_groups=[0, 12, 0], ip=None, mac=None, model='virtio')]
+        disks = [dict(image_id=17, size=51200, target='vda', persistent=None), dict(image_id=None, size=102400, target='vdb', persistent=None)]
+        self.operation(template_id=42, memory=1024, nics=nics, disks=disks).run()
+        data = self.client.request.call_args.kwargs['body']['data']
+        self.assertIn('MEMORY = "1024"', data)
+        self.assertIn('NIC = [ MODEL = "virtio", NETWORK_ID = "5", SECURITY_GROUPS = "0,12" ]', data)
+        self.assertIn('DISK = [ IMAGE_ID = "17", SIZE = "51200", TARGET = "vda" ]', data)
+        self.assertIn('DISK = [ SIZE = "102400", TARGET = "vdb" ]', data)
+
+    def test_create_in_vm_group_and_validation(self):
+        self.client.vms.side_effect = [[], [vm()]]
+        self.client.request.side_effect = [{'template': {'id': 42}}, {'instance': 7}]
+        self.operation(template_id=42, vm_group=dict(group_id=9, role='web')).run()
+        self.assertIn('VMGROUP = [ ROLE = "web", VMGROUP_ID = "9" ]', self.client.request.call_args.kwargs['body']['data'])
+        with self.assertRaises(ManifoldError):
+            self.operation(template_id=42, vm_group=dict(group_id=-1))
+
+    def test_create_in_vm_group_and_validation(self):
+        self.client.vms.side_effect = [[], [vm()]]
+        self.client.request.side_effect = [{'template': {'id': 42}}, {'instance': 7}]
+        self.operation(template_id=42, vm_group=dict(group_id=9, role='web')).run()
+        self.assertIn('VMGROUP = [ ROLE = "web", VMGROUP_ID = "9" ]', self.client.request.call_args.kwargs['body']['data'])
+        with self.assertRaises(ManifoldError):
+            self.operation(template_id=42, vm_group=dict(group_id=-1))
+
+    def test_invalid_nics_and_disks_are_rejected(self):
+        for params in (dict(nics=[dict(network_id=-1)]), dict(nics=[dict(network_id=1, security_groups=[-2])]),
+                       dict(disks=[dict(target='vda')]), dict(disks=[dict(size=0)]),
+                       dict(state='absent', disks=[dict(size=10)])):
+            with self.assertRaises(ManifoldError):
+                self.operation(template_id=42, **params)
+
+    def test_existing_vm_children_match_or_fail(self):
+        record = vm()
+        record['template']['nic'] = [dict(network_id=5, security_groups='12,0')]
+        record['template']['disk'] = [dict(persistent=True, size=51200)]
+        self.existing(record)
+        result = self.operation(template_id=42, nics=[dict(network_id=5, security_groups=[0, 12])], disks=[dict(size=51200)]).run()
+        self.assertFalse(result['changed'])
+        self.existing(record)
+        with self.assertRaises(ProvisionError):
+            self.operation(template_id=42, disks=[dict(size=999)]).run()
+        self.existing(record)
+        with self.assertRaises(ProvisionError):
+            self.operation(template_id=42, nics=[dict(network_id=5), dict(network_id=6)]).run()
+
     def test_unchanged_second_run_has_no_mutations(self):
         self.existing(vm())
         result = self.operation(template_id=42, cpu=1.0, memory=1024).run()

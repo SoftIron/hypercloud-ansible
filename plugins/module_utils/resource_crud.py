@@ -17,6 +17,7 @@ SPECS = {
     'marketplace_app': dict(field='template', response='market_app'),
     'user': dict(field='template', response='user'),
     'group': dict(field='template', response='group'),
+    'vm_group': dict(field='template', response='group'),
 }
 
 
@@ -32,6 +33,8 @@ class ResourceOperation(Operation):
             if not params['name'].strip():
                 raise ManifoldError('name must not be empty')
             self.desired['NAME'] = params['name']
+        if kind == 'vm_group':
+            self._vm_group_fields(params)
         if self.identifier is None and params.get('name') is None:
             raise ManifoldError('Specify resource_id or name')
         if params.get('source_id') is not None and not self.spec.get('clone'):
@@ -42,6 +45,35 @@ class ResourceOperation(Operation):
             raise ManifoldError('group_ids must be nonnegative')
         if kind == 'user' and params.get('target_password'):
             self.client.remember_secret(params['target_password'])
+
+    def _vm_group_fields(self, params):
+        roles = []
+        for role in params.get('roles') or []:
+            if not role.get('name') or not role['name'].strip():
+                raise ManifoldError('Each VM group role requires a nonempty name')
+            item = dict(NAME=role['name'])
+            for key in ('policy', 'host_affined', 'host_anti_affined'):
+                value = role.get(key)
+                if value is None:
+                    continue
+                if key == 'policy':
+                    item['POLICY'] = value.upper()
+                else:
+                    if any(isinstance(host, bool) or host < 0 for host in value):
+                        raise ManifoldError(key + ' must list nonnegative host IDs')
+                    item[key.upper()] = ','.join(str(host) for host in value)
+            roles.append(item)
+        names = [item['NAME'] for item in roles]
+        if len(set(names)) != len(names):
+            raise ManifoldError('VM group role names must be unique')
+        if roles:
+            self.desired['ROLE'] = roles
+        for key in ('affined', 'anti_affined'):
+            if params.get(key) is not None:
+                unknown = [name for name in params[key] if names and name not in names]
+                if unknown:
+                    raise ManifoldError(key + ' references undefined roles: ' + ', '.join(unknown))
+                self.desired[key.upper()] = ','.join(params[key])
 
     def read(self, missing=False):
         try:

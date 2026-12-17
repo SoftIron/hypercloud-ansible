@@ -6,6 +6,16 @@ Hypercloud.Ansible Release Notes
 
 This changelog describes changes after version 0.4.0.
 
+v0.5.1
+======
+
+Minor Changes
+-------------
+
+- Add ``vm_group`` and ``vm_group_info`` modules for VM (placement/affinity) groups.
+- vm - add creation-time ``nics`` (network, security groups, IP, MAC, model) and ``disks`` (image, size, target, persistent) options; supplied lists replace the template's NICs/DISKs and are verified on later runs.
+- vm - add creation-time ``vm_group`` option to place a new VM in an existing VM group.
+
 v0.5.0
 ======
 

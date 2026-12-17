@@ -88,7 +88,7 @@ additional definitions were inspected locally from the public repository:
 - `service_instance.go`: PATCH /size, /template (merge), /name, and /action.
 
 The creation response ID is checked against the requested VM name while waiting.
-Disk and NIC configuration is inherited from the selected source template.
+Disk and NIC configuration is inherited from the selected source template unless the `nics`/`disks` options send NIC/DISK vectors in the instantiate `data` (offline-tested only).
 The module does not request image deletion; platform termination behavior for
 persistent images and copied disks must be confirmed on the target deployment.
 Shutdown-controlled resize and creation-context round trips are offline-tested,

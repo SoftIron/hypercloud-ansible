@@ -59,8 +59,37 @@ ID and reports `completed: false` without submitting creation.
 ```
 
 Instantiation uses `PATCH /v2/cloud/template/{id}/instantiate` with name,
-serialized data overrides, hold, and disk_copy. Disks and NICs come from the
-selected template. This module does not attach/detach them or resize disks.
+serialized data overrides, hold, and disk_copy. By default disks and NICs come
+from the selected template.
+
+Supply `nics` and/or `disks` to override them at creation:
+
+```yaml
+- hypercloud.ansible.vm:
+    name: web01
+    template_id: 42
+    nics:
+      - network_id: 5
+        security_groups: [0, 12]
+    disks:
+      - image_id: 17
+        size: 51200   # MiB
+      - size: 102400  # volatile disk
+```
+
+Place a new VM in an existing VM group with `vm_group: {group_id: 9, role: web}`
+(sent as a `VMGROUP` vector; creation-only). Create groups with the `vm_group`
+module, for example `roles: [{name: web, policy: anti_affined}]`. Group
+endpoints come from the pinned Manifold source (`/v2/cloud/instance-group`);
+role/affinity round trips are not yet live-validated.
+
+Each list is sent as repeated `NIC = [...]` / `DISK = [...]` vectors in the
+instantiate data and replaces the template's whole list of that kind, so list
+every NIC or disk wanted. These options are creation-only: on later runs the
+count and observable fields (network, security groups, size) must match or the
+module fails. Use `vm_nic` and `vm_disk` to change an existing VM. The Manifold
+`data` field is an opaque template string, so server-side handling of NIC/DISK
+overrides is not verified offline; confirm on a disposable template.
 `hold` and `disk_copy` are creation-only flags. By default, hold is false and
 platform scheduling determines the resulting power state.
 

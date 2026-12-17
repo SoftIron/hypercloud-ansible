@@ -165,6 +165,16 @@ plugins:
       name: vm_disk_snapshot
       namespace: ''
       version_added: 0.4.0
+    vm_group:
+      description: Manage HyperCloud VM groups
+      name: vm_group
+      namespace: ''
+      version_added: 0.4.0
+    vm_group_info:
+      description: Discover HyperCloud vm_groups
+      name: vm_group_info
+      namespace: ''
+      version_added: 0.4.0
     vm_info:
       description: Discover HyperCloud virtual machines
       name: vm_info
@@ -200,4 +210,4 @@ plugins:
   strategy: {}
   test: {}
   vars: {}
-version: 0.5.0
+version: 0.5.1
