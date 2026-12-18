@@ -241,6 +241,27 @@ class Phase4Tests(unittest.TestCase):
             ChildOperation(self.client, self.p(vm_id=7, item_id=0, network_id=9), 'vm_nic').run()
         self.client.request.assert_not_called()
 
+    def test_nic_security_groups_are_additive_and_sent_on_attach(self):
+        attached = parent()
+        attached['template']['nic'] = [{'id': 0, 'mac': '02:00:00:00:00:01', 'network_id': 4, 'security_groups': '0'}]
+        both = parent()
+        both['template']['nic'] = [{'id': 0, 'mac': '02:00:00:00:00:01', 'network_id': 4, 'security_groups': '0,12'}]
+        self.client.vms.side_effect = [[attached], [attached], [both]]
+        result = ChildOperation(self.client, self.p(vm_id=7, item_id=0, security_groups=[0, 12]), 'vm_nic').run()
+        self.assertEqual(result['actions'], ['security_group'])
+        call = self.client.request.call_args
+        self.assertEqual((call.args[0], call.kwargs['method']), ('/v2/cloud/instance/7/nic/0/security-group/12', 'POST'))
+        self.client.reset_mock()
+        self.client.vms.side_effect = [[both]]
+        self.assertFalse(ChildOperation(self.client, self.p(vm_id=7, item_id=0, security_groups=[12]), 'vm_nic').run()['changed'])
+        self.client.request.assert_not_called()
+        self.client.vms.side_effect = [[parent()], [attached]]
+        ChildOperation(self.client, self.p(vm_id=7, mac='02:00:00:00:00:01', network_id=4, security_groups=[0]), 'vm_nic').run()
+        self.assertEqual(self.client.request.call_args.kwargs['body'],
+                         {'nic': 'MAC = "02:00:00:00:00:01"\nNETWORK_ID = "4"\nSECURITY_GROUPS = "0"'})
+        with self.assertRaises(ManifoldError):
+            ChildOperation(self.client, self.p(vm_id=7, item_id=0, security_groups=[-1]), 'vm_nic')
+
     def test_snapshot_and_disk_snapshot_create_restore_delete(self):
         for kind in ('vm_snapshot', 'vm_disk_snapshot'):
             empty, attached = parent(), parent()

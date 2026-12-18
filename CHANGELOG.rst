@@ -6,6 +6,22 @@ Hypercloud.Ansible Release Notes
 
 This changelog describes changes after version 0.4.0.
 
+v0.5.2
+======
+
+Minor Changes
+-------------
+
+- vm - add ``reconcile_children`` to attach missing NICs and disks, add missing NIC security groups, and grow disks on existing VMs. The reconciliation is additive and never detaches or shrinks anything.
+- vm_nic - add additive ``security_groups`` to attach security groups to a NIC, including at attachment time.
+
+Bugfixes
+--------
+
+- Manifold HTTP errors now include the (redacted, truncated) API error body.
+- vm - creation and reconcile no longer wait forever when the platform resolves ``$NAME``-style context expressions or drops template-level context keys such as ``NETWORK``; other context drift is still detected.
+- vm_group - handle the instance-group endpoint returning a bare PascalCase record, and recover by ID when the name is already taken but the list endpoint is empty.
+
 v0.5.1
 ======
 

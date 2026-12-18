@@ -13,7 +13,7 @@ Activate the existing environment, then build and install the updated collection
 
 ```sh
 ansible-galaxy collection build --output-path /tmp --force
-ansible-galaxy collection install /tmp/hypercloud-ansible-0.5.0.tar.gz --force
+ansible-galaxy collection install /tmp/hypercloud-ansible-0.5.2.tar.gz --force
 ansible-playbook -i localhost, examples/discovery.yml
 ```
 
@@ -76,6 +76,16 @@ Supply `nics` and/or `disks` to override them at creation:
         size: 51200   # MiB
       - size: 102400  # volatile disk
 ```
+
+To bring an existing VM in line, set `reconcile_children: true` with `nics` and
+`disks`. This is additive: missing NICs and disks are attached, missing NIC
+security groups are added through
+`POST /v2/cloud/instance/{id}/nic/{nic}/security-group/{sg}`, and smaller disks
+are grown. NICs match by network ID (and MAC if given); disks match by `target`
+or, without one, `image_id`. Nothing is detached, shrunk, or has a security group
+removed, and attributes that cannot change in place (NIC IP/model/method, disk
+image) fail instead of being replaced. `vm_nic` also accepts `security_groups`
+for the same additive behavior on a single NIC.
 
 Place a new VM in an existing VM group with `vm_group: {group_id: 9, role: web}`
 (sent as a `VMGROUP` vector; creation-only). Create groups with the `vm_group`

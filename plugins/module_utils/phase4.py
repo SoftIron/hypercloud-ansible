@@ -62,6 +62,7 @@ CHILDREN = {
                     attributes=option('dict', 'Additional scalar disk template fields; no implicit replacement.', no_log=True)),
     'vm_nic': dict(mac=option('str', 'Explicit stable MAC for attachment/lookup; alternatively select existing item_id.'),
                    network_id=option('int', 'Creation-only network ID.'),
+                   security_groups=option('list', 'Security group IDs to ensure on the NIC. Additive: groups are attached but never removed.', elements='int'),
                    attributes=option('dict', 'Additional scalar NIC fields; no implicit replacement.', no_log=True)),
     'vm_snapshot': dict(name=option('str', 'Snapshot name, required for creation/name lookup.')),
     'vm_disk_snapshot': dict(name=option('str', 'Snapshot description/name, required for creation/name lookup.'),

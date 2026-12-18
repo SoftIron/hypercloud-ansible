@@ -1,9 +1,11 @@
 # HyperCloud Ansible collection
 
 `hypercloud.ansible` manages HyperCloud through its Manifold API. Version 0.5.0
-adds sanitized inventory, stable endpoint-scoped identities, constructed groups,
+added sanitized inventory, stable endpoint-scoped identities, constructed groups,
 filters, caching, and a documented release process alongside the existing VM,
-infrastructure, and tenant modules. See [CHANGELOG.rst](CHANGELOG.rst) for changes
+infrastructure, and tenant modules; 0.5.1 added VM NICs, disks, and VM groups; and
+0.5.2 adds additive reconciliation of an existing VM's NICs and disks. See
+[CHANGELOG.rst](CHANGELOG.rst) for changes
 and [Inventory migration](docs/Inventory.md#stable-identities-and-migration)
 before upgrading name-based inventory.
 
@@ -26,7 +28,7 @@ python3.12 -m venv .venv
 . .venv/bin/activate
 python -m pip install -r requirements.txt
 ansible-galaxy collection build --output-path /tmp --force
-ansible-galaxy collection install /tmp/hypercloud-ansible-0.5.0.tar.gz --force
+ansible-galaxy collection install /tmp/hypercloud-ansible-0.5.2.tar.gz --force
 ```
 
 Set connection credentials, then run the listing example:

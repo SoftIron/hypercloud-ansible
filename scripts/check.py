@@ -14,9 +14,18 @@ def main():
     root = Path(__file__).resolve().parents[1]
     bin_dir = Path(sys.executable).parent
 
-    def run(command, cwd=root, env=None):
+    def run(command, cwd=root, env=None, quiet=False):
         print('+ ' + ' '.join(map(str, command)), flush=True)
-        subprocess.run(list(map(str, command)), cwd=cwd, env=env, check=True)
+        if not quiet:
+            subprocess.run(list(map(str, command)), cwd=cwd, env=env, check=True)
+            return
+        # For checks that only need to succeed (the help of every module): capture the output and show it only on failure.
+        # On a terminal ansible-doc would otherwise open a pager for each of the ~40 modules and wait for a key.
+        result = subprocess.run(list(map(str, command)), cwd=cwd, env=env, text=True, capture_output=True)
+        if result.returncode:
+            sys.stdout.write(result.stdout)
+            sys.stderr.write(result.stderr)
+            raise subprocess.CalledProcessError(result.returncode, command)
 
     with tempfile.TemporaryDirectory(prefix='hypercloud-check-') as temp:
         temp = Path(temp)
@@ -32,8 +41,8 @@ def main():
         run([sys.executable, '-m', 'unittest', 'discover', '-s', installed / 'tests/unit', '-v'], cwd=temp, env=env)
         for plugin in sorted((installed / 'plugins/modules').glob('*.py')):
             name = plugin.stem
-            run([bin_dir / 'ansible-doc', 'hypercloud.ansible.' + name], cwd=temp, env=env)
-        run([bin_dir / 'ansible-doc', '-t', 'inventory', 'hypercloud.ansible.hypercloud'], cwd=temp, env=env)
+            run([bin_dir / 'ansible-doc', 'hypercloud.ansible.' + name], cwd=temp, env=env, quiet=True)
+        run([bin_dir / 'ansible-doc', '-t', 'inventory', 'hypercloud.ansible.hypercloud'], cwd=temp, env=env, quiet=True)
         for example in sorted((root / 'examples').glob('*.yml')):
             run([bin_dir / 'ansible-playbook', '-i', 'localhost,', example, '--syntax-check'], env=env)
         for integration in sorted((root / 'tests/integration').glob('*.yml')):

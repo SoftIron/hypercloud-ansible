@@ -54,3 +54,23 @@ releases:
     fragments:
     - vm-nics-disks.yml
     release_date: '2026-12-17'
+  0.5.2:
+    changes:
+      bugfixes:
+      - Manifold HTTP errors now include the (redacted, truncated) API error body.
+      - vm - creation and reconcile no longer wait forever when the platform resolves
+        ``$NAME``-style context expressions or drops template-level context keys such
+        as ``NETWORK``; other context drift is still detected.
+      - vm_group - handle the instance-group endpoint returning a bare PascalCase
+        record, and recover by ID when the name is already taken but the list endpoint
+        is empty.
+      minor_changes:
+      - vm - add ``reconcile_children`` to attach missing NICs and disks, add missing
+        NIC security groups, and grow disks on existing VMs. The reconciliation is
+        additive and never detaches or shrinks anything.
+      - vm_nic - add additive ``security_groups`` to attach security groups to a NIC,
+        including at attachment time.
+    fragments:
+    - live-validation-fixes.yml
+    - vm-reconcile-children.yml
+    release_date: '2026-12-18'

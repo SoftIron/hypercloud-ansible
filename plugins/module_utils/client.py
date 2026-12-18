@@ -74,11 +74,19 @@ class ManifoldClient:
             raw = response.read()
         except HTTPError as exc:
             status = exc.code
+            try:
+                detail = exc.read().decode('utf-8', 'replace').strip()
+            except (OSError, ValueError):
+                detail = ''
             exc.close()
             if status == 401 and not login and retry and self.username:
                 self.login(deadline=deadline)
                 return self.request(path, method, body, retry=False, deadline=deadline)
-            raise ManifoldError('Manifold {} {} failed (HTTP {}).'.format(method, path, status), status=status)
+            message = 'Manifold {} {} failed (HTTP {}).'.format(method, path, status)
+            if detail:
+                # The body carries the API's own explanation (e.g. name collisions).
+                message += ' ' + self._redact(detail[:500])
+            raise ManifoldError(message, status=status)
         except (URLError, OSError, ValueError) as exc:
             detail = self._redact(str(exc))
             message = 'Manifold {} {} failed (HTTP -1). {}'.format(method, path, detail)

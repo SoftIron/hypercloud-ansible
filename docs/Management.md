@@ -200,11 +200,11 @@ python scripts/check.py --sanity
 ```
 
 These checks contact only local fixture servers. To test the live Phase 4 shared
-resource lifecycle, build/install 0.4.0 and explicitly select a fresh test group:
+resource lifecycle, build and install this checkout and explicitly select a fresh test group:
 
 ```sh
 ansible-galaxy collection build --output-path /tmp --force
-ansible-galaxy collection install /tmp/hypercloud-ansible-0.5.0.tar.gz --force
+ansible-galaxy collection install /tmp/hypercloud-ansible-0.5.2.tar.gz --force
 ansible-playbook -i localhost, tests/integration/management.yml \
   -e hypercloud_phase4_test=true \
   -e hypercloud_test_group_name=ansible-test-phase4

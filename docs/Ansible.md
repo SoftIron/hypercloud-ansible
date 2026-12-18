@@ -30,7 +30,7 @@ Build and install the collection from the checkout before running examples:
 
 ```sh
 ansible-galaxy collection build --output-path /tmp
-ansible-galaxy collection install /tmp/hypercloud-ansible-0.5.0.tar.gz
+ansible-galaxy collection install /tmp/hypercloud-ansible-0.5.2.tar.gz
 ansible-playbook -i localhost, examples/vms.yml
 ```
 

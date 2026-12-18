@@ -3,6 +3,7 @@
 """Template-based VM reconciliation with explicit disruption and disk policies."""
 import math
 
+from ansible_collections.hypercloud.ansible.plugins.module_utils.child_plan import plan as plan_children
 from ansible_collections.hypercloud.ansible.plugins.module_utils.exceptions import ManifoldError
 from ansible_collections.hypercloud.ansible.plugins.module_utils.reconcile import desired_fields, differences, redacted, render, summary
 from ansible_collections.hypercloud.ansible.plugins.module_utils.resources import in_scope, resource_records, unique_vm
@@ -71,7 +72,7 @@ class VMOperation:
                     raise ManifoldError('security_groups must be nonnegative security group IDs')
                 # De-duplicate while preserving the caller's order.
                 nic['SECURITY_GROUPS'] = ','.join(str(g) for g in dict.fromkeys(groups))
-            for key in ('ip', 'mac', 'model'):
+            for key in ('ip', 'mac', 'model', 'method'):
                 if item.get(key) is not None:
                     if not str(item[key]).strip() or any(ord(char) < 32 for char in str(item[key])):
                         raise ManifoldError('NIC ' + key + ' must be nonempty and contain no control characters')
@@ -117,7 +118,15 @@ class VMOperation:
             result.append(disk)
         return result
 
-    def _verify_children(self, template):
+    def _child_steps(self, vm):
+        if not self.params.get('reconcile_children') or not (self.nics or self.disks):
+            return []
+        template = vm.get('template', {})
+        if not isinstance(template, dict):
+            raise ManifoldError('Expected an API VM template dictionary')
+        return plan_children(self.vm_id, template, self.nics, self.disks)
+
+    def _verify_children(self, template, devices=True):
         for key in ('vmgroup', 'instance_group'):
             records = template.get(key)
             if self.vm_group and isinstance(records, list) and records and all(isinstance(r, dict) for r in records):
@@ -126,7 +135,7 @@ class VMOperation:
         # NIC/DISK overrides apply only at instantiation. Compare observable fields
         # on later runs so drift is reported rather than silently ignored.
         for label, key, wanted in (('nics', 'nic', self.nics), ('disks', 'disk', self.disks)):
-            if not wanted:
+            if not wanted or not devices:
                 continue
             records = template.get(key) or []
             if isinstance(records, dict):
@@ -193,11 +202,11 @@ class VMOperation:
             raise ManifoldError('VM identity changed during lookup; retry using an explicit ID')
         return vm
 
-    def _mutate(self, action, path, body):
+    def _mutate(self, action, path, body, method='PATCH'):
         self.pending_action = action
         self.mutation_attempted = True
         try:
-            response = self.client.request(path, method='PATCH', body=body, deadline=self.deadline)
+            response = self.client.request(path, method=method, body=body, deadline=self.deadline)
         except ManifoldError as exc:
             if exc.changed:
                 self.submitted = True
@@ -317,7 +326,8 @@ class VMOperation:
         origin = template.get('template_id')
         if p.get('template_id') is not None and str(origin) != str(p['template_id']):
             raise ManifoldError('Existing VM template origin differs or is unavailable; automatic recreation is not supported')
-        self._verify_children(template)
+        children = self._child_steps(self.vm)
+        self._verify_children(template, devices=not self.params.get('reconcile_children'))
         current, changes = differences(self.vm, self.desired)
         if 'context' in changes:
             raise ManifoldError('context, user_data, and SSH keys are creation-only; in-place contextualization changes are not supported')
@@ -328,10 +338,13 @@ class VMOperation:
         if resize and current_state not in ('running', 'off', 'undeployed'):
             raise ManifoldError('Resize requires an off or undeployed VM; a running VM can opt into shutdown')
         self.before, self.after = current, self.desired
-        if not changes:
+        if children:
+            self.after = dict(self.desired, nics=self.nics, disks=self.disks)
+        if not changes and not children:
             return self.result(completed=True)
         planned = (['poweroff'] if restart else []) + (['resize'] if resize else [])
         planned += (['metadata'] if 'metadata' in changes else []) + (['rename'] if 'name' in changes else [])
+        planned += [step['action'] for step in children]
         planned += ['resume'] if restart else []
         if self.check_mode:
             self.actions = planned
@@ -347,12 +360,18 @@ class VMOperation:
                          dict(template=render(changes['metadata']), merge=True))
         if 'name' in changes:
             self._mutate('rename', '/v2/cloud/instance/{}/name'.format(self.vm_id), {'name': changes['name']})
+        for step in children:
+            self._mutate(step['action'], step['path'], step['body'], method=step['method'])
         if not p.get('wait', True):
             return self.result()
-        self._wait_until(lambda vm: vm is not None and classify(vm) != 'transitional' and not differences(vm, self.desired)[1])
+
+        def settled(vm):
+            return not differences(vm, self.desired)[1] and not self._child_steps(vm)
+
+        self._wait_until(lambda vm: vm is not None and classify(vm) != 'transitional' and settled(vm))
         if restart:
             self._action('resume')
-            self._wait_until(lambda vm: vm is not None and classify(vm) == 'running' and not differences(vm, self.desired)[1])
+            self._wait_until(lambda vm: vm is not None and classify(vm) == 'running' and settled(vm))
         return self.result(completed=True)
 
     def run(self):

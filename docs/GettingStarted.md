@@ -48,13 +48,13 @@ Build the archive on this machine and install it:
 
 ```sh
 ansible-galaxy collection build --output-path /tmp --force
-ansible-galaxy collection install /tmp/hypercloud-ansible-0.5.0.tar.gz --force --offline
+ansible-galaxy collection install /tmp/hypercloud-ansible-0.5.2.tar.gz --force --offline
 ansible-galaxy collection list hypercloud.ansible
 ansible-doc hypercloud.ansible.vm_info
 ansible-doc -t inventory hypercloud.ansible.hypercloud
 ```
 
-Expect version `0.5.0` in the collection listing and help for both plugins. Use
+Expect version `0.5.2` in the collection listing and help for both plugins. Use
 `q` to leave the documentation pager. The version comes from `galaxy.yml`; use
 the corresponding archive name if you later change versions.
 

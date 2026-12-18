@@ -1,10 +1,13 @@
 # Copyright: HyperCloud Ansible contributors
 # SPDX-License-Identifier: GPL-3.0-or-later
 """Focused resource lifecycle modules share verified v2 CRUD mechanics."""
+import re
+
 from ansible_collections.hypercloud.ansible.plugins.module_utils.exceptions import ManifoldError
 from ansible_collections.hypercloud.ansible.plugins.module_utils.operations import Operation
 from ansible_collections.hypercloud.ansible.plugins.module_utils.resources import resource_records, scoped, RESOURCE_PATHS
 from ansible_collections.hypercloud.ansible.plugins.module_utils.template_data import matches, normalize, render, resource_tree
+from ansible_collections.hypercloud.ansible.plugins.module_utils.wait import WaitTimeout
 
 
 SPECS = {
@@ -83,7 +86,7 @@ class ResourceOperation(Operation):
                 return None
             raise
         record = records[0]
-        if record.get('id') != self.identifier:
+        if record.get('id', record.get('ID')) != self.identifier:
             raise ManifoldError('Resource read returned an unexpected ID')
         return record
 
@@ -185,6 +188,24 @@ class ResourceOperation(Operation):
             if bool(actual) != p['persistent']:
                 self.write('persistent', self.root + '/{}/persistent'.format(self.identifier), {'persistent': p['persistent']})
 
+    def poll(self, read, ready):
+        try:
+            super().poll(read, ready)
+        except WaitTimeout as exc:
+            # Names only: attribute values may be sensitive.
+            record = self.observation
+            if isinstance(record, dict):
+                tree = resource_tree(record)
+                stuck = sorted(key for key, value in self.desired.items() if not matches(tree.get(key), value))
+                if stuck:
+                    detail = ' Not converged: ' + ', '.join(stuck) + '.'
+                    for key in stuck:
+                        if isinstance(self.desired[key], list):
+                            detail += ' {} desired {} entries, observed {}.'.format(
+                                key, len(self.desired[key]), len(tree.get(key) or []) if isinstance(tree.get(key), list) else 'none')
+                    raise WaitTimeout(str(exc) + detail) from exc
+            raise
+
     def ready(self, record):
         if self.kind == 'security_group' and record is not None and self.p.get('commit'):
             if record.get('error_instances'):
@@ -215,7 +236,21 @@ class ResourceOperation(Operation):
             self.poll(lambda: self.read(missing=True), lambda value: value is None)
             return self.result(completed=True)
         if record is None:
-            record = self.create()
+            try:
+                record = self.create()
+            except ManifoldError as exc:
+                taken = re.search(r'already taken by VMGroup (\d+)', str(exc)) if self.kind == 'vm_group' else None
+                if taken is None:
+                    raise
+                # Live quirk: the instance-group list endpoint can stay empty while the
+                # name check still knows the group, so lookup-by-name never finds it and
+                # create fails on the collision. Recover the ID and reconcile by ID.
+                self.identifier = int(taken.group(1))
+                self.submitted, self.unknown, self.pending = False, False, None
+                record = self.read()
+                # Adopt the colliding group only if it really carries the requested name.
+                if record is None or record.get('name', record.get('Name')) not in (None, self.p['name']):
+                    raise
             if record is None:
                 return self.result()
         # Validate creation-only settings before performing any partial updates.

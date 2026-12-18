@@ -25,6 +25,18 @@ The artifact's `MANIFEST.json` contains those URLs; `RELEASE_METADATA.json`
 contains its source commit, tag, repository, and dirty-preview status.
 [SUPPORT.md](../SUPPORT.md) describes what to include in an issue.
 
+## Order of operations
+
+1. Prepare: fragments, docs, the version in `galaxy.yml`, then `antsibull-changelog release` (section 1).
+2. Validate: `python scripts/check.py` (section 2).
+3. Commit, then build the bundle the way the release does (section 3).
+4. Merge to `master`, then tag the merged commit (section 4).
+
+Nearly everything that can fail a release (an inconsistent changelog, a stale
+install example, a leaked path or hostname, a failing test) can be checked before
+the tag exists, so run steps 1 to 3 completely first: a published version cannot
+be fixed afterwards.
+
 ## 1. Prepare the version and changelog
 
 Work in a normal branch/PR before creating a tag. Use the existing Python
@@ -35,30 +47,37 @@ environment and install development tools:
 python -m pip install -r requirements-dev.txt
 ```
 
-1. Set the next semantic version in `galaxy.yml`.
-2. Add a YAML fragment under `changelogs/fragments/`, using standard sections
-   such as `minor_changes`, `bugfixes`, `security_fixes`, and `breaking_changes`.
-3. Set `version_added` for new modules/options and update current installation
-   examples, support policy, migration notes, and compatibility records.
-4. Generate notes for the prepared version, then review and commit both the
-   machine-readable changelog and generated `CHANGELOG.rst`.
+Do these in order:
 
-The current 0.5.0 notes are already prepared. Validate/regenerate them with:
+1. Add a YAML fragment under `changelogs/fragments/` for each change, using
+   standard sections such as `minor_changes`, `bugfixes`, `security_fixes`, and
+   `breaking_changes`. A fragment that is not yet listed in
+   `changelogs/changelog.yaml` goes into the next release. An optional
+   `release_summary` fragment gives the release a headline.
+2. Set `version_added` for new modules/options and update current installation
+   examples (archive names and the "Expect version" line), support policy,
+   migration notes, and compatibility records.
+3. Set the next semantic version in `galaxy.yml`.
+4. Collect the fragments into that version's notes. This command creates the
+   release entry, so it must run after step 3:
 
-```sh
-antsibull-changelog lint
-antsibull-changelog generate
-antsibull-changelog lint-changelog-yaml --strict changelogs/changelog.yaml
-```
+   ```sh
+   antsibull-changelog release
+   antsibull-changelog lint
+   antsibull-changelog lint-changelog-yaml --strict changelogs/changelog.yaml
+   ```
 
-For a new version, after updating `galaxy.yml`, first run
-`antsibull-changelog release` to collect its new fragments.
+5. Review and commit `galaxy.yml`, `CHANGELOG.rst`, `changelogs/changelog.yaml`,
+   `changelogs/.plugin-cache.yaml`, and the fragments together with the change.
 
-For an already-prepared version, use `antsibull-changelog generate` to regenerate
-the RST after deliberate changelog updates. To revise that version from its kept
-fragments, use `antsibull-changelog release --version 0.5.0 --refresh
---update-existing` and review the diff. Changelog dates describe prepared release
-notes until the version is actually published; update the date when finalizing.
+`lint`, `lint-changelog-yaml`, and `generate` do not create a release entry. They
+only check, or re-render, notes that `release` has already recorded, so on a new
+version they print nothing and change nothing. Use `antsibull-changelog generate`
+to regenerate `CHANGELOG.rst` after a deliberate edit to an already-prepared
+version. To revise that version from its kept fragments, use
+`antsibull-changelog release --version <version> --refresh --update-existing` and
+review the diff. Changelog dates describe prepared release notes until the
+version is actually published; update the date when finalizing.
 
 The generator is pinned in `requirements-dev.txt`. Fragments are retained for
 review. Undated implementation history for 0.1.0–0.4.0 is preserved in
@@ -84,10 +103,11 @@ mismatches, and packaged local configuration/log/cache files.
 
 ## 3. Build a local release bundle
 
-After committing the prepared changes, substitute the actual repository URL:
+After committing the prepared changes, substitute the actual repository URL and
+use the version in `galaxy.yml` (0.5.2 is shown):
 
 ```sh
-python scripts/release.py --tag v0.5.0 \
+python scripts/release.py --tag v0.5.2 \
   --repository-url https://github.com/SoftIron/hypercloud-ansible \
   --output dist
 ```
@@ -101,7 +121,7 @@ The output contains:
 
 | File | Purpose |
 | --- | --- |
-| `hypercloud-ansible-0.5.0.tar.gz` | Installable collection with real project metadata |
+| `hypercloud-ansible-0.5.2.tar.gz` | Installable collection with real project metadata |
 | `RELEASE_NOTES.md` | Generated current-version notes for the release page |
 | `CHANGELOG.rst` | Generated cumulative changelog |
 | `RELEASE_METADATA.json` | Version/tag/commit/repository and preview status |
@@ -117,7 +137,7 @@ Verify the bundle on Linux, then install the exact artifact:
 ```sh
 cd dist
 sha256sum --check SHA256SUMS
-ansible-galaxy collection install hypercloud-ansible-0.5.0.tar.gz --force --offline
+ansible-galaxy collection install hypercloud-ansible-0.5.2.tar.gz --force --offline
 ```
 
 On macOS, use `shasum -a 256 -c SHA256SUMS`. `dist/`, local inventory settings,
@@ -125,7 +145,9 @@ credential files, and local cache directories are excluded from builds.
 
 ## 4. Publication
 
-Maintainers publish a release by tagging the reviewed commit. SoftIron's release
+Maintainers publish a release by tagging the reviewed commit. The tag must point at a
+commit that is already on `master` (merge first, then tag), and it must be a new version:
+the pipeline refuses both a tag that is not on `master` and a tag that already exists. SoftIron's release
 pipeline then rebuilds the bundle from the public tree, creates the GitHub release
 with these files attached, and publishes the collection to Ansible Galaxy.
 

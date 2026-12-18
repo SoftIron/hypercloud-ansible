@@ -48,6 +48,11 @@ class ChildOperation(Operation):
             raise ManifoldError('time must be a positive absolute Unix timestamp')
         if kind == 'vm_schedule' and params.get('repeat') is not None and params['repeat'] < 0:
             raise ManifoldError('repeat must be nonnegative')
+        self.groups = []
+        if kind == 'vm_nic' and params.get('security_groups') is not None:
+            if any(isinstance(group, bool) or group < 0 for group in params['security_groups']):
+                raise ManifoldError('security_groups must be nonnegative security group IDs')
+            self.groups = list(dict.fromkeys(params['security_groups']))
         selector = {'vm_disk': 'TARGET', 'vm_nic': 'MAC', 'vm_snapshot': 'NAME', 'vm_disk_snapshot': 'NAME'}.get(kind)
         if self.identifier is None and selector is not None and not self.fields.get(selector):
             raise ManifoldError('Specify item_id or the stable selector ' + selector.lower())
@@ -114,6 +119,11 @@ class ChildOperation(Operation):
     def settle(self):
         self.poll(self.read_vm, lambda vm: classify(vm) != 'transitional')
 
+    @staticmethod
+    def attached_groups(item):
+        raw = str(observed(item).get('SECURITY_GROUPS', '')).replace(' ', '')
+        return {int(part) for part in raw.split(',') if part.isdigit()}
+
     def converged(self, vm):
         if classify(vm) == 'transitional':
             return False
@@ -126,6 +136,8 @@ class ChildOperation(Operation):
         if self.kind == 'vm_nic':
             mac = desired.pop('MAC', None)
             if mac is not None and str(item.get('mac', '')).lower() != mac.lower():
+                return False
+            if not set(self.groups) <= self.attached_groups(item):
                 return False
         return matches(observed(item), desired)
 
@@ -156,7 +168,10 @@ class ChildOperation(Operation):
             elif self.kind == 'vm_nic':
                 if 'NETWORK_ID' not in self.fields:
                     raise ManifoldError('NIC attachment requires network_id')
-                body = {'nic': render(self.fields)}
+                fields = dict(self.fields)
+                if self.groups:
+                    fields['SECURITY_GROUPS'] = ','.join(str(group) for group in self.groups)
+                body = {'nic': render(fields)}
             elif self.kind == 'vm_snapshot':
                 body = {'snapshot': self.fields['NAME']}
             elif self.kind == 'vm_disk_snapshot':
@@ -191,6 +206,11 @@ class ChildOperation(Operation):
                         raise ManifoldError('Changing an existing NIC MAC requires explicit detach and attach')
                 if not matches(tree, desired):
                     raise ManifoldError('Existing child configuration differs; implicit replacement is unsupported')
+                if self.kind == 'vm_nic':
+                    # Additive only: the removal endpoint takes no group ID, so groups are never detached.
+                    for group in self.groups:
+                        if group not in self.attached_groups(item):
+                            self.write('security_group', '{}/{}/security-group/{}'.format(self.route, self.identifier, group), method='POST')
         if not self.actions:
             return self.result(completed=True)
         if self.check or not self.p.get('wait', True):

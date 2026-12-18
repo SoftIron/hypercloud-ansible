@@ -46,6 +46,14 @@ options:
   network_id:
     type: int
     description: Creation-only network ID.
+  security_groups:
+    type: list
+    elements: int
+    description:
+      - Security group IDs to ensure on the NIC, using the per-NIC security group attach endpoint.
+      - Additive only. Groups are attached when missing and never detached, because the removal endpoint takes no group ID.
+      - On NIC creation the groups are sent with the attachment.
+    version_added: "0.5.2"
   attributes:
     type: dict
     description: Additional scalar NIC fields; no implicit replacement.
@@ -65,6 +73,7 @@ EXAMPLES = r'''
   hypercloud.ansible.vm_nic:
     vm_id: 1
     item_id: 1
+    security_groups: [0, 12]
 '''
 
 RETURN = r'''

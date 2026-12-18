@@ -98,12 +98,29 @@ def observed(vm, desired):
     return result
 
 
+def context_satisfied(target, actual):
+    """Whether an instantiated context vector honors one desired key.
+
+    Two platform behaviors defeat exact comparison: "$NAME"-style expressions are
+    resolved at instantiation (the stored value differs from the expression), and
+    template-level keys such as NETWORK are consumed by the context renderer and
+    dropped from the stored vector. Those keys are satisfied by resolution or
+    absence; everything else still compares exactly.
+    """
+    if actual is None or (isinstance(target, str) and target.startswith('$')):
+        return True
+    return actual == target
+
+
 def differences(vm, desired):
     current = observed(vm, desired)
     changed = {}
     for key, target in desired.items():
         actual = current[key]
-        same = math.isclose(actual, target, rel_tol=1e-6) if key == 'cpu' and actual is not None else actual == target
+        if key == 'context':
+            same = all(context_satisfied(target[item], actual[item]) for item in target)
+        else:
+            same = math.isclose(actual, target, rel_tol=1e-6) if key == 'cpu' and actual is not None else actual == target
         if not same:
             changed[key] = target
     return current, changed

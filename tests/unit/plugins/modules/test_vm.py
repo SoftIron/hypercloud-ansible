@@ -61,12 +61,12 @@ class ProvisionTests(unittest.TestCase):
         created = vm()
         self.client.vms.side_effect = [[], [created]]
         self.client.request.side_effect = [{'template': {'id': 42}}, {'instance': 7}]
-        nics = [dict(network_id=5, security_groups=[0, 12, 0], ip=None, mac=None, model='virtio')]
+        nics = [dict(network_id=5, security_groups=[0, 12, 0], ip='10.0.0.5', mac=None, model='virtio', method='static')]
         disks = [dict(image_id=17, size=51200, target='vda', persistent=None), dict(image_id=None, size=102400, target='vdb', persistent=None)]
         self.operation(template_id=42, memory=1024, nics=nics, disks=disks).run()
         data = self.client.request.call_args.kwargs['body']['data']
         self.assertIn('MEMORY = "1024"', data)
-        self.assertIn('NIC = [ MODEL = "virtio", NETWORK_ID = "5", SECURITY_GROUPS = "0,12" ]', data)
+        self.assertIn('NIC = [ IP = "10.0.0.5", METHOD = "static", MODEL = "virtio", NETWORK_ID = "5", SECURITY_GROUPS = "0,12" ]', data)
         self.assertIn('DISK = [ IMAGE_ID = "17", SIZE = "51200", TARGET = "vda" ]', data)
         self.assertIn('DISK = [ SIZE = "102400", TARGET = "vdb" ]', data)
 
@@ -85,6 +85,44 @@ class ProvisionTests(unittest.TestCase):
         self.assertIn('VMGROUP = [ ROLE = "web", VMGROUP_ID = "9" ]', self.client.request.call_args.kwargs['body']['data'])
         with self.assertRaises(ManifoldError):
             self.operation(template_id=42, vm_group=dict(group_id=-1))
+
+    def test_reconcile_children_attaches_adds_groups_and_grows_disks(self):
+        record = vm(state='active', lcm='running')
+        record['template']['nic'] = [dict(nic_id=0, network_id=5, security_groups='0')]
+        record['template']['disk'] = [dict(disk_id=0, target='vda', size=1000, persistent=True)]
+        grown = copy.deepcopy(record)
+        grown['template']['nic'] = [dict(nic_id=0, network_id=5, security_groups='0,12'), dict(nic_id=1, network_id=6)]
+        grown['template']['disk'] = [dict(disk_id=0, target='vda', size=2000, persistent=True), dict(disk_id=1, target='vdb', size=500, persistent=True)]
+        self.client.vms.side_effect = [[record], [record], [grown], [grown]]
+        result = self.operation(
+            reconcile_children=True,
+            nics=[dict(network_id=5, security_groups=[0, 12]), dict(network_id=6)],
+            disks=[dict(target='vda', size=2000), dict(target='vdb', size=500)]).run()
+        self.assertEqual(sorted(result['actions']), ['disk_attach', 'disk_resize', 'nic_attach', 'nic_security_group'])
+        calls = {(c.kwargs['method'], c.args[0]) for c in self.client.request.call_args_list}
+        self.assertIn(('POST', '/v2/cloud/instance/7/nic/0/security-group/12'), calls)
+        self.assertIn(('POST', '/v2/cloud/instance/7/nic'), calls)
+        self.assertIn(('POST', '/v2/cloud/instance/7/disk'), calls)
+        self.assertIn(('PATCH', '/v2/cloud/instance/7/disk/0/size'), calls)
+        self.assertTrue(result['completed'])
+
+    def test_reconcile_children_is_idempotent_and_never_destroys(self):
+        record = vm()
+        record['template']['nic'] = [dict(nic_id=0, network_id=5, security_groups='0,12'), dict(nic_id=1, network_id=9)]
+        record['template']['disk'] = [dict(disk_id=0, target='vda', size=2000, persistent=True)]
+        self.existing(record)
+        result = self.operation(reconcile_children=True, nics=[dict(network_id=5, security_groups=[12])],
+                                disks=[dict(target='vda', size=2000)]).run()
+        self.assertFalse(result['changed'])
+        self.client.request.assert_not_called()
+        for kwargs in (dict(disks=[dict(target='vda', size=10)]), dict(disks=[dict(size=10)]),
+                       dict(nics=[dict(network_id=5, ip='10.9.9.9')]), dict(disks=[dict(target='vda', image_id=3)])):
+            record['template']['nic'][0]['ip'] = '10.0.0.1'
+            record['template']['disk'][0]['image_id'] = 4
+            self.existing(record)
+            with self.assertRaises(ProvisionError):
+                self.operation(reconcile_children=True, **kwargs).run()
+        self.client.request.assert_not_called()
 
     def test_invalid_nics_and_disks_are_rejected(self):
         for params in (dict(nics=[dict(network_id=-1)]), dict(nics=[dict(network_id=1, security_groups=[-2])]),
@@ -191,8 +229,13 @@ class ProvisionTests(unittest.TestCase):
         self.client.request.assert_not_called()
 
     def test_source_template_change_and_context_change_do_not_recreate(self):
+        # The stored context carries the previous values: keys the platform dropped
+        # (e.g. NETWORK) pass as "unverifiable", so drift must be tested with keys
+        # that are actually stored.
         for params in ({'template_id': 99}, {'context': {'CUSTOM': 'changed'}}, {'user_data': 'echo changed'}):
-            self.existing(vm())
+            stored = vm()
+            stored['template']['context']['values'] = {'CUSTOM': 'original', 'START_SCRIPT_BASE64': 'b2xk'}
+            self.existing(stored)
             with self.subTest(params=params), self.assertRaises(ProvisionError):
                 self.operation(**params).run()
         self.client.request.assert_not_called()

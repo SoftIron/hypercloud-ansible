@@ -79,7 +79,7 @@ options:
   nics:
     description:
       - NICs for a new VM. When supplied, the list replaces every NIC defined by the template.
-      - Creation-only. On later runs the NIC count and observable fields must match; changes are rejected.
+      - On creation the list is sent with instantiation. On later runs the NIC count and observable fields must match and changes are rejected, unless O(reconcile_children=true).
     type: list
     elements: dict
     suboptions:
@@ -92,7 +92,12 @@ options:
         type: list
         elements: int
       ip:
-        description: Requested IP address.
+        description: Requested IP address. Combine with O(nics[].method=static) to configure it statically in the guest.
+        type: str
+      method:
+        description:
+          - Guest address configuration method, sent as C(METHOD) on the NIC, for example C(static) or C(dhcp).
+          - Passed through unvalidated; the accepted values and whether the platform honors it depend on the deployment.
         type: str
       mac:
         description: Requested MAC address.
@@ -103,7 +108,7 @@ options:
   disks:
     description:
       - Disks for a new VM. When supplied, the list replaces every disk defined by the template, so list all disks wanted.
-      - Creation-only. On later runs the disk count and observable fields must match; use M(hypercloud.ansible.vm_disk) to grow disks.
+      - On creation the list is sent with instantiation. On later runs the disk count and observable fields must match and changes are rejected, unless O(reconcile_children=true).
     type: list
     elements: dict
     suboptions:
@@ -132,6 +137,16 @@ options:
       role:
         description: Role name defined in the group. Required by the platform when the group defines roles.
         type: str
+  reconcile_children:
+    description:
+      - Apply O(nics) and O(disks) to an existing VM instead of rejecting differences.
+      - Additive only. Missing NICs and disks are attached, missing NIC security groups are added, and smaller disks are grown.
+      - NICs are matched by network ID (and MAC if given). Disks are matched by target, or by image ID when no target is given, so each disk needs one of them.
+      - Nothing is ever detached, shrunk, or have its security groups removed. Attributes that cannot change in place, such as a NIC IP or a disk image, fail instead of being replaced.
+      - Ignored when creating, where the lists are sent with instantiation.
+    type: bool
+    default: false
+    version_added: "0.5.2"
   hold:
     description: Hold a newly instantiated VM. Used only for creation; does not enforce existing power state.
     type: bool
@@ -210,6 +225,8 @@ EXAMPLES = r'''
     nics:
       - network_id: 5
         security_groups: [0, 12]
+        ip: 192.168.6.27
+        method: static
     disks:
       - image_id: 17
         size: 51200
@@ -224,6 +241,17 @@ EXAMPLES = r'''
     vm_group:
       group_id: 9
       role: web
+
+- name: Add a NIC, a security group, and grow a disk on an existing VM
+  hypercloud.ansible.vm:
+    name: web01
+    reconcile_children: true
+    nics:
+      - network_id: 5
+        security_groups: [0, 12]
+    disks:
+      - target: vda
+        size: 102400
 
 - name: Resize an existing VM with an explicit shutdown allowance
   hypercloud.ansible.vm:
@@ -301,10 +329,11 @@ def main():
             ssh_public_key=dict(type='str', no_log=True), user_data=dict(type='str', no_log=True),
             nics=dict(type='list', elements='dict', options=dict(
                 network_id=dict(type='int', required=True), security_groups=dict(type='list', elements='int'),
-                ip=dict(type='str'), mac=dict(type='str'), model=dict(type='str'))),
+                ip=dict(type='str'), method=dict(type='str'), mac=dict(type='str'), model=dict(type='str'))),
             disks=dict(type='list', elements='dict', options=dict(
                 image_id=dict(type='int'), size=dict(type='int'), target=dict(type='str'), persistent=dict(type='bool'))),
             vm_group=dict(type='dict', options=dict(group_id=dict(type='int', required=True), role=dict(type='str'))),
+            reconcile_children=dict(type='bool', default=False),
             hold=dict(type='bool', default=False), disk_copy=dict(type='bool', default=False),
             allow_shutdown=dict(type='bool', default=False), enforce_capacity=dict(type='bool', default=True),
             disk_policy=dict(type='str', default='preserve_persistent', choices=['preserve_persistent', 'discard_nonpersistent']),

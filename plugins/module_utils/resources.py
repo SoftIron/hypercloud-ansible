@@ -56,6 +56,9 @@ def resource_records(client, kind, identifier=None, deadline=None):
     value = payload.get(key) if isinstance(payload, dict) else None
     if identifier is not None and isinstance(value, dict):
         return [value]
+    if identifier is not None and kind == 'vm_group' and isinstance(payload, dict) and ('ID' in payload or 'id' in payload):
+        # Live quirk: the instance-group endpoint returns the record bare, without its envelope.
+        return [payload]
     if identifier is None:
         records = collection_records(payload, key)
         if all(isinstance(item, dict) for item in records):

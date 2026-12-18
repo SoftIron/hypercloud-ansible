@@ -1,5 +1,6 @@
 """VM group resource contracts without a live HyperCloud deployment."""
 import unittest
+import unittest.mock
 from unittest.mock import Mock
 
 from ansible_collections.hypercloud.ansible.plugins.module_utils.exceptions import ManifoldError
@@ -33,3 +34,45 @@ class VMGroupTests(unittest.TestCase):
                       dict(roles=[dict(name='a')], affined=['b'])):
             with self.assertRaises(ManifoldError):
                 ResourceOperation(Mock(), params(**extra), 'vm_group')
+
+    def test_collision_recovers_id_when_group_list_is_empty(self):
+        # Live quirk: the instance-group list endpoint stays empty while the name check
+        # still knows the group, so create fails with "already taken" and the module must
+        # recover the ID and reconcile by ID instead of failing.
+        client = Mock()
+        client.request.side_effect = [
+            dict(instance_groups=[]),
+            ManifoldError('Manifold POST /v2/cloud/instance-group failed (HTTP 500). '
+                          '{"code":500,"error":"NAME is already taken by VMGroup 12: internal error"}', status=500),
+            dict(ID=12, Name='stack',
+                 Roles={'Role': [{'Name': 'web', 'Policy': '', 'HostAffined': '', 'HostAntiAffined': '', 'ID': 0}]}),
+        ]
+        result = ResourceOperation(client, params(roles=[dict(name='web')]), 'vm_group').run()
+        self.assertEqual(result['resource_id'], 12)
+        self.assertFalse(result['changed'])
+        self.assertTrue(result['completed'])
+
+    def test_collision_with_a_differently_named_group_is_not_adopted(self):
+        client = Mock()
+        client.request.side_effect = [
+            dict(instance_groups=[]),
+            ManifoldError('Manifold POST failed (HTTP 500). NAME is already taken by VMGroup 12', status=500),
+            dict(ID=12, Name='someone-else', Roles={'Role': {'Name': 'web', 'ID': 0}}),
+        ]
+        with self.assertRaises(ManifoldError):
+            ResourceOperation(client, params(roles=[dict(name='web')]), 'vm_group').run()
+
+    def test_timeout_names_the_fields_that_never_converged(self):
+        client = Mock()
+        stale = dict(id=12, name='stack', roles=[dict(name='web', id=0)])
+        client.request.side_effect = [dict(instance_groups=[]), ManifoldError('NAME is already taken by VMGroup 12', status=400)] + \
+            [dict(instance_group=stale)] * 40
+        client.remember_secret = Mock()
+        roles = [dict(name=name) for name in ('web', 'db', 'embed')]
+        import ansible_collections.hypercloud.ansible.plugins.module_utils.wait as wait
+        with self.assertRaises(ManifoldError) as caught:
+            with unittest.mock.patch.object(wait.time, 'monotonic', side_effect=[i * 100 for i in range(200)]), \
+                    unittest.mock.patch.object(wait.time, 'sleep'):
+                ResourceOperation(client, params(roles=roles, wait=True, wait_timeout=300), 'vm_group').run()
+        self.assertIn('Not converged: ROLE', str(caught.exception))
+        self.assertIn('desired 3 entries, observed 1', str(caught.exception))

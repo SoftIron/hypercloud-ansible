@@ -1,0 +1,4 @@
+bugfixes:
+  - vm - creation and reconcile no longer wait forever when the platform resolves ``$NAME``-style context expressions or drops template-level context keys such as ``NETWORK``; other context drift is still detected.
+  - vm_group - handle the instance-group endpoint returning a bare PascalCase record, and recover by ID when the name is already taken but the list endpoint is empty.
+  - Manifold HTTP errors now include the (redacted, truncated) API error body.

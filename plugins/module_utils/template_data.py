@@ -49,12 +49,20 @@ def observed(value):
 
 def resource_tree(record):
     result = observed(record)
-    template = record.get('template', {})
+    template = record.get('template')
+    if template is None:
+        template = record.get('Template')
     if isinstance(template, dict):
         result.update(observed(template))
-    if isinstance(record.get('roles'), list) and record['roles']:
+    roles = record.get('roles')
+    if roles is None and isinstance(record.get('Roles'), dict):
+        # Live quirk: instance-group records are PascalCase, with Roles.Role vectors.
+        roles = record['Roles'].get('Role')
+        if isinstance(roles, dict):
+            roles = [roles]
+    if isinstance(roles, list) and roles:
         result['ROLE'] = [{key.upper(): scalar(value) for key, value in role.items()
-                           if key != 'id' and value not in (None, '')} for role in record['roles'] if isinstance(role, dict)]
+                           if key.lower() != 'id' and value not in (None, '')} for role in roles if isinstance(role, dict)]
     if 'arpool' in record:
         result['AR'] = observed(record['arpool'] or [])
     for api_key, attribute in (('vnmad', 'VN_MAD'), ('vlanid', 'VLAN_ID'), ('vlanidautomatic', 'VLAN_ID_AUTOMATIC')):
