@@ -90,7 +90,7 @@ class Phase4Tests(unittest.TestCase):
                 single, plural = RESOURCE_KEYS[kind]
                 self.client.request.side_effect = [{plural: []}, {response: 3}, {single: record(kind, template={'values': {}})},
                                                    {single: record(kind, template={'values': {}})}]
-                params = self.p(name='example', datastore_id=0, market_id=4, target_password='secret')
+                params = self.p(name='example', datastore_id=0, market_id=4, target_password='secret', group_ids=[2])
                 result = ResourceOperation(self.client, params, kind).run()
                 call = self.client.request.call_args_list[1]
                 self.assertEqual(call.args[0], '/v2/cloud/' + path)
@@ -99,6 +99,20 @@ class Phase4Tests(unittest.TestCase):
                 self.assertEqual(result['resource_id'], 3)
                 self.assertTrue(result['completed'])
 
+    def test_user_creation_requires_groups_and_sends_only_supplied_driver(self):
+        for groups in (None, []):
+            self.client.request.reset_mock()
+            self.client.request.side_effect = [{'users': []}]
+            with self.assertRaisesRegex(ManifoldError, 'group_ids'):
+                ResourceOperation(self.client, dict(name='example', target_password='secret', group_ids=groups), 'user').run()
+            self.assertEqual(self.client.request.call_count, 1)
+        for extra, expected in ((dict(group_ids=[2], auth_driver=None), dict(gids=[2])),
+                                (dict(group_ids=[2], auth_driver='ldap'), dict(gids=[2], auth='ldap'))):
+            self.client.request.reset_mock()
+            self.client.request.side_effect = [{'users': []}, {'user': 3}]
+            ResourceOperation(self.client, dict(name='example', target_password='secret', wait=False, **extra), 'user').run()
+            self.assertEqual(self.client.request.call_args.kwargs['body'], dict(username='example', password='secret', **expected))
+
     def test_all_resource_delete_paths_and_repeat_absence(self):
         for kind in ('template', 'image', 'network', 'security_group', 'router', 'marketplace', 'marketplace_app', 'user', 'group'):
             with self.subTest(kind=kind):
@@ -106,7 +120,7 @@ class Phase4Tests(unittest.TestCase):
                 self.client.request.side_effect = self.reads(kind, record(kind)) + [{}, ManifoldError('missing', status=404)]
                 result = ResourceOperation(self.client, self.p(resource_id=3, state='absent'), kind).run()
                 call = self.client.request.call_args_list[1]
-                expected = 'market/4/app' if kind == 'marketplace_app' else RESOURCE_PATHS.get(kind, kind)
+                expected = RESOURCE_PATHS.get(kind, kind)
                 self.assertEqual(call.args[0], '/v2/cloud/' + expected + '/3')
                 self.assertEqual(call.kwargs['method'], 'DELETE')
                 self.assertTrue(result['completed'])
@@ -121,6 +135,37 @@ class Phase4Tests(unittest.TestCase):
         result = ResourceOperation(self.client, self.p(resource_id=3, name='new', attributes={'CUSTOM': 'new'}), 'template').run()
         self.assertEqual(result['actions'], ['update', 'rename'])
         self.assertEqual(self.client.request.call_args_list[1].kwargs['body'], {'data': 'CUSTOM = "new"', 'merge': True})
+
+    def test_update_and_rename_use_published_routes(self):
+        for kind in ('template', 'image', 'network', 'security_group', 'router', 'marketplace', 'marketplace_app', 'vm_group'):
+            with self.subTest(kind=kind):
+                self.client.reset_mock()
+                after = record(kind, name='new', template={'values': {'CUSTOM': 'new'}})
+                self.client.request.side_effect = self.reads(kind, record(kind)) + [{}, {}] + self.reads(kind, after)
+                ResourceOperation(self.client, self.p(resource_id=3, name='new', attributes={'CUSTOM': 'new'}), kind).run()
+                update, rename = self.client.request.call_args_list[1:3]
+                root = '/v2/cloud/' + RESOURCE_PATHS.get(kind, kind) + '/3'
+                self.assertEqual(update.args[0], root + ('/' if kind == 'marketplace_app' else ''))
+                self.assertEqual(rename.args[0], root + ('/rename' if kind == 'security_group' else '/name'))
+
+    def test_marketplace_app_parent_is_required_to_create_and_checked_when_supplied(self):
+        self.client.request.side_effect = [{'applications': []}]
+        with self.assertRaisesRegex(OperationError, 'market_id is required'):
+            ResourceOperation(self.client, self.p(name='example'), 'marketplace_app').run()
+        self.client.request.side_effect = self.reads('marketplace_app', record('marketplace_app'))
+        with self.assertRaisesRegex(OperationError, 'does not belong'):
+            ResourceOperation(self.client, self.p(resource_id=3, market_id=5, state='absent'), 'marketplace_app').run()
+
+    def test_security_group_ownership_and_permissions_routes(self):
+        cases = (('ownership', {'owner_id': 9}, 'chown'), ('permissions', {'permissions': {'owner_use': True}}, 'chmod'))
+        for kind, params, route in cases:
+            with self.subTest(kind=kind):
+                self.client.reset_mock()
+                before = record('security_group', permissions={'owner': {'use': False}})
+                after = record('security_group', user_id=9, permissions={'owner': {'use': True}})
+                self.client.request.side_effect = self.reads('security_group', before) + [{}] + self.reads('security_group', after)
+                AdminOperation(self.client, self.p(resource_type='security_group', resource_id=3, **params), kind).run()
+                self.assertEqual(self.client.request.call_args_list[1].args[0], '/v2/cloud/security-group/3/' + route)
 
     def test_clone_templates_images_and_security_groups(self):
         for kind, body in (('template', {'name': 'example', 'disk': True}), ('image', {'name': 'example', 'datastore': 0}),
@@ -261,6 +306,12 @@ class Phase4Tests(unittest.TestCase):
                          {'nic': 'MAC = "02:00:00:00:00:01"\nNETWORK_ID = "4"\nSECURITY_GROUPS = "0"'})
         with self.assertRaises(ManifoldError):
             ChildOperation(self.client, self.p(vm_id=7, item_id=0, security_groups=[-1]), 'vm_nic')
+        # Group 1 must not match group 12.
+        self.client.reset_mock()
+        self.client.vms.side_effect = [[both]]
+        prediction = ChildOperation(self.client, self.p(vm_id=7, item_id=0, security_groups=[1]), 'vm_nic', check_mode=True).run()
+        self.assertEqual(prediction['actions'], ['security_group'])
+        self.client.request.assert_not_called()
 
     def test_snapshot_and_disk_snapshot_create_restore_delete(self):
         for kind in ('vm_snapshot', 'vm_disk_snapshot'):
@@ -319,7 +370,7 @@ class Phase4Tests(unittest.TestCase):
         result = ChildOperation(self.client, self.p(vm_id=7, item_id=0, state='absent'), 'vm_disk').run()
         self.assertFalse(result['changed'])
 
-    def test_owner_permissions_and_marketplace_parent_routes(self):
+    def test_owner_permissions_and_marketplace_routes(self):
         before = record('template', permissions={'owner': {'use': False}})
         after = record('template', user_id=9, permissions={'owner': {'use': True}})
         self.client.request.side_effect = self.reads('template', before) + [{}] + self.reads('template', after)
@@ -329,7 +380,7 @@ class Phase4Tests(unittest.TestCase):
         self.client.reset_mock()
         self.client.request.side_effect = self.reads('marketplace_app', before) + [{}] + self.reads('marketplace_app', after)
         result = AdminOperation(self.client, self.p(resource_type='marketplace_app', resource_id=3, permissions={'owner_use': True}), 'permissions').run()
-        self.assertEqual(self.client.request.call_args_list[1].args[0], '/v2/cloud/market/4/app/3/permissions')
+        self.assertEqual(self.client.request.call_args_list[1].args[0], '/v2/cloud/market/app/3/permissions')
 
     def test_quota_merges_omitted_limits_and_ignores_usage_counters(self):
         before = record('user', instance_quota={'instances': 10, 'cpu': 4, 'memory': 1024, 'cpu_used': 2})
@@ -344,6 +395,16 @@ class Phase4Tests(unittest.TestCase):
         self.client.request.side_effect = self.reads('user', before)
         with self.assertRaises(OperationError):
             AdminOperation(self.client, self.p(resource_type='user', resource_id=3, instance_quota={'cpu_used': 1}), 'quota').run()
+
+    def test_quota_never_turns_an_unset_vm_quota_into_zero_limits(self):
+        for limits, expected in ((dict(cpu=0, memory=0, instances=0), 'VM = [ VMS = "20" ]'), (None, 'VM = [ VMS = "20" ]'),
+                                 (dict(cpu=0, memory=1024, instances=5), 'VM = [ CPU = "0", MEMORY = "1024", VMS = "20" ]')):
+            with self.subTest(limits=limits):
+                self.client.request.reset_mock()
+                after = record('user', instance_quota=dict(limits or {}, instances=20))
+                self.client.request.side_effect = self.reads('user', record('user', instance_quota=limits)) + [{}] + self.reads('user', after)
+                AdminOperation(self.client, self.p(resource_type='user', resource_id=3, instance_quota={'instances': 20}), 'quota').run()
+                self.assertEqual(self.client.request.call_args_list[1].kwargs['body'], {'template': expected})
 
     def test_host_numeric_state_requires_mapping_and_does_not_evict(self):
         self.client.request.side_effect = self.reads('host', record('host', state=2))

@@ -59,13 +59,6 @@ class ChildOperation(Operation):
         if self.identifier is None and kind == 'vm_schedule' and not all(key in self.fields for key in ('ACTION', 'TIME')):
             raise ManifoldError('Schedule creation/lookup requires action and absolute time, or item_id')
 
-    def read_vm(self):
-        vm = self.client.vms(self.p['vm_id'], deadline=self.deadline)[0]
-        if vm.get('id') != self.p['vm_id']:
-            raise ManifoldError('VM read returned an unexpected ID')
-        self.vm = vm
-        return vm
-
     def records(self):
         vm = self.vm
         template = vm.get('template', {})

@@ -104,10 +104,10 @@ mismatches, and packaged local configuration/log/cache files.
 ## 3. Build a local release bundle
 
 After committing the prepared changes, substitute the actual repository URL and
-use the version in `galaxy.yml` (0.5.2 is shown):
+use the version in `galaxy.yml` (0.6.0 is shown):
 
 ```sh
-python scripts/release.py --tag v0.5.2 \
+python scripts/release.py --tag v0.6.0 \
   --repository-url https://github.com/SoftIron/hypercloud-ansible \
   --output dist
 ```
@@ -121,7 +121,7 @@ The output contains:
 
 | File | Purpose |
 | --- | --- |
-| `hypercloud-ansible-0.5.2.tar.gz` | Installable collection with real project metadata |
+| `hypercloud-ansible-0.6.0.tar.gz` | Installable collection with real project metadata |
 | `RELEASE_NOTES.md` | Generated current-version notes for the release page |
 | `CHANGELOG.rst` | Generated cumulative changelog |
 | `RELEASE_METADATA.json` | Version/tag/commit/repository and preview status |
@@ -137,7 +137,7 @@ Verify the bundle on Linux, then install the exact artifact:
 ```sh
 cd dist
 sha256sum --check SHA256SUMS
-ansible-galaxy collection install hypercloud-ansible-0.5.2.tar.gz --force --offline
+ansible-galaxy collection install hypercloud-ansible-0.6.0.tar.gz --force --offline
 ```
 
 On macOS, use `shasum -a 256 -c SHA256SUMS`. `dist/`, local inventory settings,

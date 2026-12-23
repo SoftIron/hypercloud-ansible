@@ -180,9 +180,22 @@ class PowerTests(unittest.TestCase):
         with self.assertRaises(ManifoldError):
             PowerOperation(self.client, 7, 'rebooted')
 
+    def test_suspend_undeploy_and_release_of_held_vm(self):
+        for before, state, force, action, after in (
+                (vm(), 'suspended', False, 'suspend', vm('suspended', 'init')),
+                (vm(), 'undeployed', False, 'undeploy', vm('undeployed', 'init')),
+                (vm(), 'undeployed', True, 'undeploy-hard', vm('undeployed', 'init')),
+                (vm('hold', 'init'), 'running', False, 'release', vm())):
+            with self.subTest(state=state, force=force):
+                result = self.run_operation([before, vm('pending', 'init'), after], state=state, force=force)
+                self.assertEqual((result['action'], result['completed']), (action, True))
+        for current in ('off', 'hold'):
+            with self.assertRaises(PowerError):
+                self.run_operation([vm(current, 'init')], state='suspended')
+
     def test_unsupported_failed_and_non_operable_states_never_mutate(self):
         for record in (vm(3, 3), vm('active', 'future_state'), vm('active', 'unknown'),
-                       vm('done', 'init'), vm('cloning_failed', 'init'), vm('hold', 'init'),
+                       vm('done', 'init'), vm('cloning_failed', 'init'),
                        vm('off', 'init', identifier=8)):
             with self.subTest(record=record), self.assertRaises(PowerError):
                 self.run_operation([record], state='running')

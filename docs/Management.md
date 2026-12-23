@@ -22,18 +22,30 @@ ansible-doc hypercloud.ansible.template
 | Modules | Supported behavior | Important limits |
 | --- | --- | --- |
 | `vm_disk` | Attach an image or sized disk; detach; grow size in MiB | Select by exact target or existing `item_id`; no shrinking, guest filesystem resize, or implicit replacement |
-| `vm_nic` | Attach to a network; detach | Explicit stable MAC for allocation, or existing `item_id`; network/MAC changes require explicit detach/attach |
+| `vm_nic` | Attach to a network; detach; attach security groups | `security_groups` only adds, because the published detach route does not identify which group it removes. Explicit stable MAC for allocation, or existing `item_id`; network/MAC changes require explicit detach/attach |
 | `template` | Create, merge attributes, rename, clone, delete | `disk_copy` is an explicit clone option, default false |
-| `image` | Create/import, merge attributes, rename, clone, delete, persistence | Import uses a server-accessible `PATH` and `datastore_id`; no local binary upload |
+| `image` | Create/import, merge attributes, rename, clone, delete, persistence, type, enable/disable | Import uses a server-accessible `PATH` and `datastore_id`; use `image_upload` for local files |
+| `image_upload` | Upload a local file and register it as an image; resumes interrupted transfers | Skips the upload when the image name already exists; file contents are not compared |
+| `image_snapshot` | Delete, request restoration, or flatten an image snapshot | Restore and flatten require `wait: false` and always report changed |
+| `vm_disk_image` | Save a VM disk, or one of its snapshots, as a new image | An existing image with the same name is left unchanged; does not prove the image is ready to use |
+| `vm_deploy` | Deploy a pending, held, stopped, or undeployed VM on a chosen host | Refuses a VM running on another host; use `vm_migrate` |
+| `vm_recover` | Retry a failed operation, or declare its outcome | An operation that is still in progress requires `force: true`; to delete a failed VM use `vm` with `state: absent` and `force: true`; recreate is not offered |
+| `lock` | Lock/unlock VMs, templates, images, networks, routers, VM groups, applications | The API does not report the lock level, so unlock first to change it. A `manage` lock reads as `locked: false` on core 6.4.0.1, so a lock time also counts as locked |
+| `network_address_range` | Add, resize, remove ranges; free ranges reserved from a parent network | Select by first IP/MAC or `ar_id`; type and start address changes are refused |
+| `network_lease` | Hold or release one IP or MAC address | Refuses addresses in use |
 | `vm_group` | Create, merge attributes and ROLE vectors, rename, delete VM (placement/affinity) groups via `/v2/cloud/instance-group` | Use `vm_group` on the `vm` module to place a new VM in a group; role matching is positional and offline-tested only |
-| `network`, `security_group`, `router` | Create, merge attributes, rename, delete | Security groups also clone and optionally commit updated rules; router replica and NIC lifecycle are not included |
+| `network`, `security_group`, `router` | Create, merge attributes, rename, delete | Security groups also clone and optionally commit updated rules; see `router_instantiate` and `router_nic` for router VMs and interfaces |
+| `router_instantiate` | Create a router's VMs from a virtual router template | Runs once; changing the number of existing instances is refused. Waiting confirms the VMs are listed, not running |
+| `router_nic` | Add or remove a router NIC | Selected by network, optional IP, or `nic_id`; replacement is refused. NICs are read from the router's `template_text` |
 | `marketplace`, `marketplace_app` | Create, merge attributes, rename, delete | Application allocation requires `market_id`; existing parent is read and validated |
 | `vm_migrate` | Move a running VM to an existing host | Live by default; offline requires `allow_shutdown: true`; placement verified from latest history record |
 | `host` | Set enabled, disabled, offline status | Does not evacuate guests; numeric states require a deployment-verified `expected_state` |
-| `user`, `group` | Create, merge template attributes, delete | User enable/disable and explicit password rotation; no verified rename endpoint |
-| `user_group` | Add/remove secondary membership | Refuses primary group removal |
-| `ownership`, `permissions` | Reconcile supplied owner/group or permission bits | VM/template/image/network/security group/router/marketplace/application resources |
-| `quota` | Reconcile user/group instance, datastore, network, image limits | Preserves omitted fields within managed records; usage counters rejected |
+| `user`, `group` | Create, merge template attributes, delete | Creating a user requires `target_password` and at least one group in `group_ids`; user enable/disable and explicit password rotation; no verified rename endpoint |
+| `user_group` | Add/remove secondary membership; change the primary group with `primary: true` | Refuses primary group removal; whether the user stays in the previous primary group is up to the platform |
+| `group_admin` | Grant or revoke group administration | One user per task |
+| `ownership`, `permissions` | Reconcile supplied owner/group or permission bits | VM/template/image/network/security group/router/marketplace/application/VM group resources |
+| `quota` | Reconcile user/group instance, datastore, network, image limits | Preserves omitted limits, except when every VM limit reads as zero, which means none are set; usage counters rejected |
+| `default_quota` | Set limits for users or groups without their own quota | Existing zero limits are not written back, because the API does not distinguish them from unset limits |
 | `acl` | Create/delete an exact encoded ACL tuple | Inputs are API-encoded fields, not plain user/resource IDs |
 | `vm_snapshot`, `vm_disk_snapshot` | Create, delete, request restoration | Restore requires `wait: false` and always reports changed |
 | `vm_schedule` | Create, update, delete a scheduled action | Absolute Unix timestamps; select by action/time or existing `item_id` |
@@ -46,6 +58,10 @@ and raw `template_text` fields. Custom attributes may still contain sensitive
 data; treat discovery results as deployment data. Existing
 `template_info`, `network_info`, `image_info`, and `datastore_info` keep their
 resource-specific ID arguments from 0.3.0.
+
+`cluster_info`, `datacenter_info`, and `zone_info` support `resource_id` and exact
+`name`; these records have no owner. `system_info` returns the core version only,
+because the system configuration contains credentials.
 
 `host_info` returns API `host_share` capacity/usage fields in their native units.
 No host state mapping or capacity-unit conversion is inferred. Inspect your
@@ -67,7 +83,8 @@ no cross-controller locking or atomic create-if-absent guarantee.
 Only supplied fields are managed. `attributes` accepts template scalars,
 dictionaries, and nonempty lists of vector dictionaries, with case-insensitive
 attribute keys. Duplicate keys and invalid names are rejected, strings are
-escaped, and values are hidden from module results. `NAME` belongs in `name`.
+escaped, and hidden from the reported task arguments. Values of four or more
+characters (eight for numbers) are also masked wherever they appear in results. `NAME` belongs in `name`.
 Updates use the API's merge option; omitted keys are preserved. Vector merge
 semantics depend on the server, and supplied vectors must round-trip as the
 requested ordered list for waiting to succeed. Empty lists do not clear fields.
@@ -187,6 +204,46 @@ finished. A schedule uses an absolute `time` and an `action`; updating by
 `item_id` preserves omitted scheduling fields. It does not wait for the future
 action to execute.
 
+## Uploading images
+
+`image_upload` sends a file from the host running the module, so use
+`connection: local` for files on the controller:
+
+```yaml
+- name: Upload a disk image
+  hypercloud.ansible.image_upload:
+    src: /srv/images/debian-13.qcow2
+    name: debian-13
+    datastore_id: 1
+  register: upload
+```
+
+The file goes to the `v3-preview/upload` resumable service in `chunk_size` MiB
+requests. It is then registered through `POST /v2/cloud/image` with `PATH` set to
+the staged file under the datastore's `staging_dir`. The transfer resumes by
+itself after dropped connections and server errors. If it still fails, the
+result includes `upload_id`; rerun the task with that value and the same file to
+continue. The same applies when the transfer succeeds but registration fails.
+
+Prefer username/password authentication for large files. The access token lasts
+about ten minutes, and a supplied `token` cannot be renewed. `timeout` bounds
+each request; raise it or lower `chunk_size` on slow links.
+
+Waiting ends when the import finishes, and fails if the image reports an error.
+The module does not remove staged files, and server cleanup after failed or abandoned uploads is unverified.
+
+## Image states
+
+The API reports numeric image states. The `image` and `image_upload` modules use
+the [OpenNebula numbering](https://docs.opennebula.io/7.0/product/operation_references/configuration_references/img_states):
+`0` init, `1` ready, `2` used, `3` disabled, `4` locked, `5` error, `6` clone,
+`7` delete, and `8` to `10` for persistent and locked images in use. Types are `0`
+OS, `1` CDROM, and `2` DATABLOCK. States `1` and `3` and all three types were
+confirmed on a live deployment (core 6.4.0.1); the other states were not.
+
+`enabled: false` is accepted only for a ready image. Images in use, being cloned,
+or in the error state are refused.
+
 ## Test and rollout
 
 The simplest offline check builds and installs a temporary collection, then runs
@@ -204,7 +261,7 @@ resource lifecycle, build and install this checkout and explicitly select a fres
 
 ```sh
 ansible-galaxy collection build --output-path /tmp --force
-ansible-galaxy collection install /tmp/hypercloud-ansible-0.5.2.tar.gz --force
+ansible-galaxy collection install /tmp/hypercloud-ansible-0.6.0.tar.gz --force
 ansible-playbook -i localhost, tests/integration/management.yml \
   -e hypercloud_phase4_test=true \
   -e hypercloud_test_group_name=ansible-test-phase4
@@ -221,6 +278,50 @@ runs only for the newly returned ID whose name was independently verified.
 Read the playbook before running it; the account needs group create/read/update/
 delete access. It does not test disks, migration, ACLs, or host state changes.
 
+`tests/integration/platform.yml` covers platform discovery, image enable/disable
+and type changes, and router NICs. It creates and deletes its own 10 MiB image and
+a router without VMs, and needs an image datastore and a network with a free address:
+
+```sh
+ansible-playbook -i localhost, tests/integration/platform.yml \
+  -e hypercloud_platform_test=true -e hypercloud_test_name=ansible-test-platform \
+  -e hypercloud_datastore_id=1 -e hypercloud_network_id=1
+```
+
+`tests/integration/tenancy.yml` covers group administrators, primary groups, a user
+quota, address ranges, held addresses, and locks. It creates and deletes its own
+user, group, and a network definition that no VM uses:
+
+```sh
+ansible-playbook -i localhost, tests/integration/tenancy.yml \
+  -e hypercloud_tenancy_test=true -e hypercloud_test_name=ansible-test-tenancy \
+  -e hypercloud_vlan_id=77 -e hypercloud_reference_network_id=14
+```
+
+The last two are optional. Use an unused VLAN, and an existing network whose driver
+and physical device the test should copy. In your own playbooks, set the VLAN with
+`attributes` on the `network` module: `VLAN_ID`, with `VN_MAD` and `PHYDEV` as your
+other networks use them.
+
+`tests/integration/compute.yml` covers `vm_deploy`, security groups on `vm_nic`,
+`vm_disk_image`, VM locks, `router_instantiate`, and locks, permissions, and ownership
+of VM groups. It creates and deletes its own templates, 10 MiB blank disk, security group,
+VM group, router, and three VMs. One VM with
+128 MiB of memory runs briefly without an operating system; the two router VMs stay
+on hold and never start. It needs an image datastore and a network with three free addresses:
+
+```sh
+ansible-playbook -i localhost, tests/integration/compute.yml \
+  -e hypercloud_compute_test=true -e hypercloud_test_name=ansible-test-compute \
+  -e hypercloud_datastore_id=1 -e hypercloud_network_id=1
+```
+
+Choose a network that running VMs already use on the chosen host. A VM fails to boot when
+the host lacks the network's bridge.
+
+Add `-e hypercloud_host_id=2` to choose the host; otherwise the first monitored host is
+used. If cleanup fails, the last step names anything that must be deleted by hand.
+
 Then test the specific feature you need on disposable resources: inspect its
 `*_info` output, run check mode, apply once, rerun unchanged, and inspect storage
 or placement effects independently. Record product version, account role, auth
@@ -230,9 +331,7 @@ No live Phase 3 provisioning or Phase 4 result is claimed by the offline suite.
 ## Further API coverage
 
 This release covers the Phase 4 resource families, with explicit limits above.
-Dedicated network address-range/reservation lifecycle, router instantiation and
-replica/NIC operations, binary image upload, image snapshot flattening, group
-administrator membership, default quotas, network templates, cluster/datacenter
-CRUD, and automated host evacuation are further work. Generic template merges
+Network reservations (the published route uses POST, the Go bindings PATCH),
+network templates, cluster/datacenter/zone CRUD, and automated host evacuation are further work. Generic template merges
 are not substitutes for those dedicated APIs. Inventory composition and caching
 remain the next separate roadmap phase.

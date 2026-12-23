@@ -78,14 +78,6 @@ class ProvisionTests(unittest.TestCase):
         with self.assertRaises(ManifoldError):
             self.operation(template_id=42, vm_group=dict(group_id=-1))
 
-    def test_create_in_vm_group_and_validation(self):
-        self.client.vms.side_effect = [[], [vm()]]
-        self.client.request.side_effect = [{'template': {'id': 42}}, {'instance': 7}]
-        self.operation(template_id=42, vm_group=dict(group_id=9, role='web')).run()
-        self.assertIn('VMGROUP = [ ROLE = "web", VMGROUP_ID = "9" ]', self.client.request.call_args.kwargs['body']['data'])
-        with self.assertRaises(ManifoldError):
-            self.operation(template_id=42, vm_group=dict(group_id=-1))
-
     def test_reconcile_children_attaches_adds_groups_and_grows_disks(self):
         record = vm(state='active', lcm='running')
         record['template']['nic'] = [dict(nic_id=0, network_id=5, security_groups='0')]
@@ -299,6 +291,22 @@ class ProvisionTests(unittest.TestCase):
         self.existing(vm(persistent=False), vm(state='done'))
         result = self.operation(state='absent', disk_policy='discard_nonpersistent', force=True).run()
         self.assertEqual(result['actions'], ['terminate-hard'])
+
+    def test_failed_vm_requires_force_and_uses_delete_recovery(self):
+        broken = vm(state='active', lcm='boot_failure')
+        self.existing(broken)
+        with self.assertRaisesRegex(ProvisionError, 'force: true'):
+            self.operation(state='absent').run()
+        self.client.request.assert_not_called()
+        # The old state can remain visible until the platform starts the deletion.
+        self.existing(broken, broken, vm(state='active', lcm='cleanup_delete'), vm(state='done'))
+        result = self.operation(state='absent', force=True).run()
+        self.assertEqual((result['actions'], result['completed']), (['recover_delete'], True))
+        call, = self.client.request.call_args_list
+        self.assertEqual((call.args[0], call.kwargs['body']), ('/v2/cloud/instance/7/recover', {'operation': 'delete'}))
+        self.existing(vm(state='active', lcm='boot_failure', persistent=False))
+        with self.assertRaisesRegex(ProvisionError, 'disk_policy'):
+            self.operation(state='absent', force=True).run()
 
     def test_inflight_termination_is_not_replayed(self):
         self.existing(vm(state='active', lcm='cleanup_delete'), vm(state='done'))

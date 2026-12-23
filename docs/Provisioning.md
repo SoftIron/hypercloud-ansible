@@ -13,7 +13,7 @@ Activate the existing environment, then build and install the updated collection
 
 ```sh
 ansible-galaxy collection build --output-path /tmp --force
-ansible-galaxy collection install /tmp/hypercloud-ansible-0.5.2.tar.gz --force
+ansible-galaxy collection install /tmp/hypercloud-ansible-0.6.0.tar.gz --force
 ansible-playbook -i localhost, examples/discovery.yml
 ```
 
@@ -190,7 +190,9 @@ Default `disk_policy: preserve_persistent` rejects deletion unless the returned
 disk list is empty or every disk is explicitly marked persistent. Missing or
 unclassified disk metadata is rejected. `discard_nonpersistent` opts into
 platform cleanup of nonpersistent disks and VM-local state. Termination uses
-`terminate`, or `terminate-hard` with explicit `force: true`.
+`terminate`, or `terminate-hard` with explicit `force: true`. A VM in a failure state,
+such as `boot_failure`, is deleted only with `force: true`, through the administrative
+`delete` recovery operation.
 
 The module never calls image-delete or image-backup APIs. Persistent image
 retention depends on the platform and template's disk configuration; this is not

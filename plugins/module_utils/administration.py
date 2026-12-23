@@ -3,7 +3,7 @@
 """Verified ownership, permissions, quotas, ACL, host, and placement operations."""
 from ansible_collections.hypercloud.ansible.plugins.module_utils.exceptions import ManifoldError
 from ansible_collections.hypercloud.ansible.plugins.module_utils.operations import Operation
-from ansible_collections.hypercloud.ansible.plugins.module_utils.resources import resource_records, RESOURCE_PATHS
+from ansible_collections.hypercloud.ansible.plugins.module_utils.resources import action_route, resource_records, RESOURCE_PATHS
 from ansible_collections.hypercloud.ansible.plugins.module_utils.states import classify
 from ansible_collections.hypercloud.ansible.plugins.module_utils.template_data import normalize, matches, render
 
@@ -27,9 +27,12 @@ class AdminOperation(Operation):
         elif kind == 'user_group':
             target = 'user'
             self.identifier = params['user_id']
+        elif kind == 'group_admin':
+            target = 'group'
+            self.identifier = params['group_id']
         self.target = target
         self.root = '/v2/cloud/' + ('instance' if target == 'vm' else RESOURCE_PATHS.get(target, target))
-        self.path = self.root + '/' + str(self.identifier)
+        self.path = self.root if kind == 'default_quota' else self.root + '/' + str(self.identifier)
         if kind == 'permissions':
             permissions = params.get('permissions') or {}
             if not permissions or set(permissions) - PERMISSION_KEYS or any(not isinstance(value, bool) for value in permissions.values()):
@@ -38,17 +41,19 @@ class AdminOperation(Operation):
             raise ManifoldError('Supply owner_id or group_id')
 
     def read(self):
+        if self.kind == 'default_quota':
+            payload = self.client.request(self.path + '/quota', deadline=self.deadline)
+            record = payload.get('quota') if isinstance(payload, dict) else None
+            if not isinstance(record, dict):
+                raise ManifoldError('Unexpected default quota response')
+            self.observation = record
+            return record
         if self.target == 'vm':
             record = self.client.vms(self.identifier, deadline=self.deadline)[0]
         else:
             record = resource_records(self.client, self.target, self.identifier, deadline=self.deadline)[0]
         if record.get('id') != self.identifier:
             raise ManifoldError('Resource read returned an unexpected ID')
-        if self.target == 'marketplace_app':
-            market = record.get('marketplace_id')
-            if not isinstance(market, int) or market < 0:
-                raise ManifoldError('Application response does not expose a usable marketplace ID')
-            self.path = '/v2/cloud/market/{}/app/{}'.format(market, self.identifier)
         self.observation = record
         return record
 
@@ -71,7 +76,7 @@ class AdminOperation(Operation):
         def reached(record):
             return all(str(record.get('user_id', record.get('uid')) if key == 'user' else record.get('group_id', record.get('gid'))) == str(value)
                        for key, value in body.items())
-        return self.apply('ownership', self.path + '/ownership', body, reached)
+        return self.apply('ownership', self.path + '/' + action_route(self.target, 'ownership'), body, reached)
 
     def permissions(self):
         desired = self.p['permissions']
@@ -80,7 +85,22 @@ class AdminOperation(Operation):
             permissions = record.get('permissions', {})
             return all(permissions.get(key.split('_')[0], {}).get(key.split('_')[1]) == value for key, value in desired.items())
         field = 'perms' if self.target == 'security_group' else 'permissions'
-        return self.apply('permissions', self.path + '/permissions', {field: desired}, reached)
+        return self.apply('permissions', self.path + '/' + action_route(self.target, 'permissions'), {field: desired}, reached)
+
+    def lock(self):
+        wanted = self.p.get('state', 'locked') == 'locked'
+        if wanted and self.p.get('level') is None:
+            raise ManifoldError('level is required to lock a resource')
+
+        def reached(record):
+            lock = record.get('lock')
+            if not isinstance(lock, dict) or not isinstance(lock.get('locked'), bool):
+                raise ManifoldError('Resource response does not expose its lock')
+            # Some locks read as locked: false but still carry the time at which they were taken.
+            return (lock['locked'] or bool(lock.get('time'))) == wanted
+        if wanted:
+            return self.apply('lock', self.path + '/lock', {'level': self.p['level'], 'test': False}, reached)
+        return self.apply('unlock', self.path + '/unlock', None, reached)
 
     def quota(self):
         desired, payload = {}, {}
@@ -111,10 +131,18 @@ class AdminOperation(Operation):
         # Preserve omitted limit fields within each supplied quota record.
         merged = {}
         record = self.observation
+        # Default quotas report unset limits as zero, which must not be written back as real zero limits.
+        default = self.kind == 'default_quota'
+
+        def preserved(row, names):
+            return {key: value for key, value in row.items() if key in names and not (default and key != 'id' and matches(value, 0))}
         for kind, limits in desired.items():
             section = {'instance_quota': 'VM', 'datastore_quota': 'DATASTORE', 'network_quota': 'NETWORK', 'image_quota': 'IMAGE'}[kind]
             if kind == 'instance_quota':
-                old = {key: value for key, value in record.get(kind, {}).items() if key in VM_QUOTA}
+                old = preserved(record.get(kind) or {}, VM_QUOTA)
+                if all(matches(value, 0) for value in old.values()):
+                    # A subject without VM quotas also reads as all zeros; writing those back would block its VMs.
+                    old = {}
                 old.update(limits)
                 merged[section] = {VM_QUOTA[key]: value for key, value in old.items()}
             else:
@@ -122,7 +150,7 @@ class AdminOperation(Operation):
                 allowed = {'datastore_quota': {'id', 'size', 'images'}, 'network_quota': {'id', 'leases'}, 'image_quota': {'id', 'running_instances'}}[kind]
                 for target in limits:
                     old = next((item for item in (record.get(kind) or []) if str(item.get('id')) == str(target['id'])), {})
-                    row = {key: value for key, value in old.items() if key in allowed}
+                    row = preserved(old, allowed)
                     row.update(target)
                     if kind == 'image_quota':
                         row = {('RUNNING_VMS' if key == 'running_instances' else key.upper()): value for key, value in row.items()}
@@ -132,7 +160,7 @@ class AdminOperation(Operation):
         def reached(current):
             for kind, limits in desired.items():
                 if isinstance(limits, dict):
-                    if not matches(normalize(current.get(kind, {})), normalize(limits)):
+                    if not matches(normalize(current.get(kind) or {}), normalize(limits)):
                         return False
                 else:
                     for target in limits:
@@ -140,7 +168,8 @@ class AdminOperation(Operation):
                         if old is None or not matches(normalize(old), normalize(target)):
                             return False
             return True
-        return self.apply('quota', self.path + '/quota', {'template': render(normalize(merged))}, reached, method='POST')
+        return self.apply('quota', self.path + '/quota', {'template': render(normalize(merged))}, reached,
+                          method='PATCH' if default else 'POST')
 
     def host(self):
         actual = self.observation.get('state')
@@ -191,6 +220,10 @@ class AdminOperation(Operation):
 
         present = contains(self.observation)
         wanted = self.p.get('state', 'present') == 'present'
+        if self.p.get('primary'):
+            if not wanted:
+                raise ManifoldError('primary requires state: present; choose another primary group instead')
+            return self.apply('set_primary_group', self.path + '/group/' + str(group), None, lambda record: record.get('group_id') == group)
         if not wanted and self.observation.get('group_id') == group:
             raise ManifoldError('Cannot remove the primary group through secondary membership')
         if present == wanted:
@@ -201,10 +234,25 @@ class AdminOperation(Operation):
         self.poll(self.read, lambda record: contains(record) == wanted)
         return self.result(completed=True)
 
+    def group_admin(self):
+        user = self.p['user_id']
+
+        def contains(record):
+            admins = record.get('admins', False)
+            if admins is None:
+                admins = []
+            if not isinstance(admins, list) or any(not isinstance(item, int) for item in admins):
+                raise ManifoldError('Group response does not expose its administrators')
+            return user in admins
+        if self.p.get('state', 'present') == 'present':
+            return self.apply('add_admin', self.path + '/admin', {'user': user}, contains)
+        return self.apply('remove_admin', self.path + '/admin/' + str(user), None, lambda record: not contains(record), method='DELETE')
+
     def execute(self):
         self.read()
         handler = {'ownership': self.ownership, 'permissions': self.permissions, 'quota': self.quota,
-                   'host': self.host, 'vm_migrate': self.migrate, 'user_group': self.membership}[self.kind]
+                   'host': self.host, 'vm_migrate': self.migrate, 'user_group': self.membership, 'lock': self.lock,
+                   'default_quota': self.quota, 'group_admin': self.group_admin}[self.kind]
         return handler()
 
 

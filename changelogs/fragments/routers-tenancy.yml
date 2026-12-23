@@ -1,0 +1,7 @@
+release_summary: Day-2 operations, local image upload, virtual routers, and tenant administration. Image upload, image type and enablement, router network interfaces without running instances, platform discovery, group administrators, primary groups, network locks, address ranges, held addresses, VM deployment, VM locks, VM group creation, locks, permissions, and ownership, saved VM disks, held router instances, and deletion of a VM that failed to boot were confirmed on a live deployment with core version 6.4.0.1. The new vm_recover, image_snapshot, and default_quota modules are verified against offline API fixtures only.
+minor_changes:
+  - Add ``router_instantiate`` and ``router_nic`` modules to start virtual router instances and manage router network interfaces.
+  - Add ``group_admin`` and ``default_quota`` modules.
+  - Add ``cluster_info``, ``datacenter_info``, ``zone_info``, and ``system_info`` modules.
+  - image - add ``enabled`` and ``image_type`` options.
+  - user_group - add ``primary`` option to change the primary group of a user.

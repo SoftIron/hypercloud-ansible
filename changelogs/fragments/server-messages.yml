@@ -1,0 +1,8 @@
+minor_changes:
+  - VM modules - report the platform's reason when a VM reaches a failure state.
+  - vm - delete a VM in a failure state with ``state=absent`` and ``force=true``.
+bugfixes:
+  - vm_group - creating a group no longer reports a failure, and finding it by name works, when the API returns the record with other field names.
+  - user - require ``group_ids`` when creating a user, because the API rejects an omitted or empty list with an HTTP 500 error.
+  - user - no longer send an authentication driver that was not requested when creating a user.
+  - user - no longer warn that ``update_password`` lacks ``no_log``.

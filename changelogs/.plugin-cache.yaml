@@ -20,16 +20,36 @@ plugins:
       name: acl
       namespace: ''
       version_added: 0.4.0
+    cluster_info:
+      description: Discover HyperCloud clusters
+      name: cluster_info
+      namespace: ''
+      version_added: 0.6.0
+    datacenter_info:
+      description: Discover HyperCloud datacenters
+      name: datacenter_info
+      namespace: ''
+      version_added: 0.6.0
     datastore_info:
       description: Discover HyperCloud datastores
       name: datastore_info
       namespace: ''
       version_added: 0.3.0
+    default_quota:
+      description: Manage HyperCloud default quotas
+      name: default_quota
+      namespace: ''
+      version_added: 0.6.0
     group:
       description: Manage HyperCloud group
       name: group
       namespace: ''
       version_added: 0.4.0
+    group_admin:
+      description: Manage HyperCloud group administrators
+      name: group_admin
+      namespace: ''
+      version_added: 0.6.0
     group_info:
       description: Discover HyperCloud groups
       name: group_info
@@ -60,6 +80,21 @@ plugins:
       name: image_info
       namespace: ''
       version_added: 0.3.0
+    image_snapshot:
+      description: Delete, restore, or flatten HyperCloud image snapshots
+      name: image_snapshot
+      namespace: ''
+      version_added: 0.6.0
+    image_upload:
+      description: Upload a local file as a HyperCloud image
+      name: image_upload
+      namespace: ''
+      version_added: 0.6.0
+    lock:
+      description: Lock or unlock HyperCloud resources
+      name: lock
+      namespace: ''
+      version_added: 0.6.0
     marketplace:
       description: Manage HyperCloud marketplace
       name: marketplace
@@ -85,11 +120,21 @@ plugins:
       name: network
       namespace: ''
       version_added: 0.4.0
+    network_address_range:
+      description: Manage HyperCloud network address ranges
+      name: network_address_range
+      namespace: ''
+      version_added: 0.6.0
     network_info:
       description: Discover HyperCloud networks
       name: network_info
       namespace: ''
       version_added: 0.3.0
+    network_lease:
+      description: Hold or release HyperCloud network addresses
+      name: network_lease
+      namespace: ''
+      version_added: 0.6.0
     ownership:
       description: Manage HyperCloud ownership
       name: ownership
@@ -115,6 +160,16 @@ plugins:
       name: router_info
       namespace: ''
       version_added: 0.4.0
+    router_instantiate:
+      description: Create the VMs of a HyperCloud virtual router
+      name: router_instantiate
+      namespace: ''
+      version_added: 0.6.0
+    router_nic:
+      description: Manage the network interfaces of a HyperCloud virtual router
+      name: router_nic
+      namespace: ''
+      version_added: 0.6.0
     security_group:
       description: Manage HyperCloud security group
       name: security_group
@@ -125,6 +180,11 @@ plugins:
       name: security_group_info
       namespace: ''
       version_added: 0.4.0
+    system_info:
+      description: Read the HyperCloud core version
+      name: system_info
+      namespace: ''
+      version_added: 0.6.0
     template:
       description: Manage HyperCloud template
       name: template
@@ -155,11 +215,21 @@ plugins:
       name: vm
       namespace: ''
       version_added: 0.3.0
+    vm_deploy:
+      description: Deploy a HyperCloud VM on a chosen host
+      name: vm_deploy
+      namespace: ''
+      version_added: 0.6.0
     vm_disk:
       description: Manage HyperCloud vm disk
       name: vm_disk
       namespace: ''
       version_added: 0.4.0
+    vm_disk_image:
+      description: Save a HyperCloud VM disk as an image
+      name: vm_disk_image
+      namespace: ''
+      version_added: 0.6.0
     vm_disk_snapshot:
       description: Manage HyperCloud vm disk snapshot
       name: vm_disk_snapshot
@@ -195,6 +265,11 @@ plugins:
       name: vm_power
       namespace: ''
       version_added: 0.2.0
+    vm_recover:
+      description: Recover a HyperCloud VM from a stuck or failed operation
+      name: vm_recover
+      namespace: ''
+      version_added: 0.6.0
     vm_schedule:
       description: Manage HyperCloud vm schedule
       name: vm_schedule
@@ -205,9 +280,14 @@ plugins:
       name: vm_snapshot
       namespace: ''
       version_added: 0.4.0
+    zone_info:
+      description: Discover HyperCloud zones
+      name: zone_info
+      namespace: ''
+      version_added: 0.6.0
   netconf: {}
   shell: {}
   strategy: {}
   test: {}
   vars: {}
-version: 0.5.2
+version: 0.6.0

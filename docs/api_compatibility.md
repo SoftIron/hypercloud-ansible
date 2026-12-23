@@ -29,7 +29,7 @@ is tested with representative sequences of those states.
 string `state`/`lcm_state` fields. It recognizes known transitional values and
 fails on numeric or unsupported values, `done`, `cloning_failed`, `unknown`, and
 LCM failure states. Stable off/stopped/suspended/undeployed states require LCM
-`init`; running requires active/running. Hold is recognized but not resumed.
+`init`; running requires active/running. Since 0.6.0, requesting `running` releases a held VM.
 
 The action response contains an instance ID rather than an operation/job ID.
 The new power module polls the existing GET-by-ID route. Reboot completion is
@@ -115,16 +115,16 @@ against `requests.go`, `responses.go`, the matching resource payloads, and:
 - [Group methods](https://github.com/SoftIron/manifold-api/blob/ef6f41abd530f0c5f02e295fb733a0cc6c85389f/deprecated/v2/cloud/service_group.go)
 
 The pinned source also includes `service_router.go`, `service_market.go`,
-`service_host.go`, and `service_acl.go`. Marketplace application writes are
-nested under their parent market; reads use the standalone `/market/app` path.
+`service_host.go`, and `service_acl.go`. Only marketplace application
+creation is nested under its parent market; see the published swagger section.
 Security-group permission requests use the `perms` envelope; other supported
 resources use `permissions`. Both contain optional boolean flags, so omitted
 permissions are preserved. Quota API fields named `instances`/`running_instances` map to template
 `VMS`/`RUNNING_VMS`; usage counters are never written.
 
-No numeric host status or image readiness enum is inferred from VM state
-constants. Hosts require a deployment-verified mapping when their read state is
-numeric. Image completion confirms configuration observation only. Snapshot
+No numeric host status is inferred from VM state constants. Image states follow
+the [OpenNebula numbering](Management.md#image-states). Hosts require a deployment-verified mapping when their read state is
+numeric. Snapshot
 restore and password rotation remain submission-only where the contract
 cannot prove completion. Dedicated API gaps are listed in
 [Management.md](Management.md#further-api-coverage).
@@ -135,6 +135,25 @@ mode. Live provisioning, attachments, snapshots, migration, host changes, and
 tenant operations remain unverified. The opt-in group lifecycle test is
 `tests/integration/management.yml`; no target deployment was contacted while
 implementing Phase 4.
+
+## Published swagger contract (0.6.0)
+
+The [published swagger](https://softiron.github.io/manifold-doc/) differs from the
+pinned Go bindings for some v2 routes. The collection follows the swagger for:
+
+| Operation | Route |
+| --- | --- |
+| Security-group rename, ownership, permissions | PATCH `/security-group/{id}/rename`, `/chown`, `/chmod` |
+| Marketplace application update | PATCH `/market/app/{id}/` (trailing slash) |
+| Marketplace application rename, ownership, permissions, delete | `/market/app/{id}[/name, /ownership, /permissions]` |
+
+`tests/fixtures/manifold_v2_swagger.json` records the published v2 operations and
+their source commit. The local HTTPS runtime tests reject any request outside
+that list, ignoring trailing slashes. The documented exceptions are the
+`v3-preview/upload` service, which was confirmed on a live deployment on
+2026-12-23, and two binding-only routes: `GET /host` and `POST /host/{id}/status`. The swagger lists hosts at
+`GET /compute` and publishes no host status route. No other route in this section
+has a recorded live result.
 
 ## Inventory and release preparation (0.5.0)
 

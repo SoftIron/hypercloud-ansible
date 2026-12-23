@@ -30,7 +30,7 @@ Build and install the collection from the checkout before running examples:
 
 ```sh
 ansible-galaxy collection build --output-path /tmp
-ansible-galaxy collection install /tmp/hypercloud-ansible-0.5.2.tar.gz
+ansible-galaxy collection install /tmp/hypercloud-ansible-0.6.0.tar.gz
 ansible-playbook -i localhost, examples/vms.yml
 ```
 
@@ -156,7 +156,8 @@ filtering can return multiple matches; no match returns an empty list. `vm_id`
 and `name` are mutually exclusive, and a missing ID returns the API error.
 
 `vm_power` requires an explicit `vm_id` and a state: `running`, `poweredoff`,
-`stopped`, or `rebooted`. `force` is valid only for `poweredoff` and `rebooted`.
+`stopped`, `suspended`, `undeployed`, or `rebooted`. `force` is valid only for
+`poweredoff`, `undeployed`, and `rebooted`. Requesting `running` releases a held VM.
 It supports the documented v2 `off` state and the starter's `poweroff` alias.
 Stopped/off/suspended/undeployed states are stable only with `lcm_state: init`;
 running requires `state: active` and `lcm_state: running`.

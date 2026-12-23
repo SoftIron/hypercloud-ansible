@@ -1,0 +1,2 @@
+minor_changes:
+  - Add ``image_upload`` module to upload a local file with resumable transfers and register it as an image.

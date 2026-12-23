@@ -1,0 +1,19 @@
+---
+- name: Upload a local file as a HyperCloud image
+  hosts: localhost
+  connection: local
+  gather_facts: false
+  vars:
+    ansible_python_interpreter: "{{ ansible_playbook_python }}"
+  tasks:
+    - name: Upload and register the image
+      hypercloud.ansible.image_upload:
+        src: "{{ hypercloud_image_src }}"
+        name: "{{ hypercloud_image_name }}"
+        datastore_id: "{{ hypercloud_datastore_id }}"
+        image_type: "{{ hypercloud_image_type | default('OS') }}"
+        validate_certs: "{{ hypercloud_validate_certs | default(true) | bool }}"
+      register: upload
+    - name: Show the image ID
+      ansible.builtin.debug:
+        msg: "Image {{ hypercloud_image_name }} has ID {{ upload.resource_id }}"

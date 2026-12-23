@@ -33,6 +33,7 @@ reads its own `validate_certs` option, separately from playbook variables.
 | [management.yml](management.yml) | Read host capacity and security groups | Host/security-group read permissions |
 | [power.yml](power.yml) | List VMs; with an ID, ensure that VM is running | Optional `hypercloud_vm_id`; use a disposable VM for the first change |
 | [provision.yml](provision.yml) | Create/reconcile a template-based VM | `hypercloud_template_id`, `hypercloud_vm_name` |
+| [upload_image.yml](upload_image.yml) | Upload a local file as an image | `hypercloud_image_src`, `hypercloud_image_name`, `hypercloud_datastore_id`; optional `hypercloud_image_type` |
 | [delete_vm.yml](delete_vm.yml) | Terminate one explicitly selected VM | `hypercloud_vm_id`; optional `hypercloud_disk_policy`, default `preserve_persistent` |
 | [vms.yml](vms.yml) | Legacy combined-module listing | Username/password environment credentials; prefer quickstart for token support |
 | [syslog.yml](syslog.yml) | Site-specific legacy example | Read/edit its VM selection and credentials before using |

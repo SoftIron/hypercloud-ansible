@@ -22,15 +22,17 @@ options:
     required: true
   state:
     description:
-      - V(running) resumes an off, stopped, suspended, or undeployed VM.
+      - V(running) resumes an off, stopped, suspended, or undeployed VM, and releases a held VM for scheduling.
       - V(poweredoff) powers off a running VM while retaining its deployment.
       - V(stopped) sends C(stop), matching the existing stop/undeploy interface.
+      - V(suspended) suspends a running VM on its host. Available since 0.6.0.
+      - V(undeployed) shuts down a running VM and removes it from its host. Available since 0.6.0.
       - V(rebooted) reboots a running VM and reports changed on each invocation; requires O(wait=false).
     type: str
     required: true
-    choices: [running, poweredoff, stopped, rebooted]
+    choices: [running, poweredoff, stopped, suspended, undeployed, rebooted]
   force:
-    description: Use the hard action for V(poweredoff) or V(rebooted). Invalid for other states.
+    description: Use the hard action for V(poweredoff), V(undeployed), or V(rebooted). Invalid for other states.
     type: bool
     default: false
 author:
@@ -121,7 +123,7 @@ def main():
     module = AnsibleModule(
         argument_spec=dict(
             **connection_argument_spec(), vm_id=dict(type='int', required=True),
-            state=dict(type='str', required=True, choices=['running', 'poweredoff', 'stopped', 'rebooted']),
+            state=dict(type='str', required=True, choices=['running', 'poweredoff', 'stopped', 'suspended', 'undeployed', 'rebooted']),
             force=dict(type='bool', default=False), wait=dict(type='bool', default=True),
             wait_timeout=dict(type='float', default=300), poll_interval=dict(type='float', default=2),
         ),

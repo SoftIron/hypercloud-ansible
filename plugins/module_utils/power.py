@@ -17,8 +17,8 @@ class PowerOperation:
                  wait_timeout=300, poll_interval=2, check_mode=False):
         if vm_id < 0:
             raise ManifoldError('vm_id must be nonnegative')
-        if force and state not in ('poweredoff', 'rebooted'):
-            raise ManifoldError('force is only supported for poweredoff and rebooted')
+        if force and state not in ('poweredoff', 'rebooted', 'undeployed'):
+            raise ManifoldError('force is only supported for poweredoff, rebooted, and undeployed')
         # Validate timing even when check mode or wait=false bypasses polling.
         budget = Deadline(wait_timeout, poll_interval)
         if state == 'rebooted' and wait:

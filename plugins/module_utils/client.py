@@ -51,8 +51,48 @@ class ManifoldClient:
             message = message.replace(secret, '[REDACTED]')
         return message
 
+    def _error_detail(self, response):
+        """Return the server's explanation with secrets removed, or nothing when there is none."""
+        try:
+            text = response.read(16384).decode('utf-8', 'replace')
+        except (OSError, ValueError, AttributeError):
+            return ''
+        try:
+            payload = json.loads(text)
+        except ValueError:
+            payload = None
+        if isinstance(payload, dict):
+            parts = [payload.get(key) for key in ('error', 'message', 'msg', 'details')]
+            text = '; '.join(str(part) for part in parts if part)
+        elif payload is not None:
+            text = str(payload)
+        if text.lstrip().startswith('<'):
+            return ''
+        # Redact before reformatting, so that multi-line secrets still match.
+        text = ' '.join(''.join(char if char.isprintable() else ' ' for char in self._redact(text)).split())
+        if not text:
+            return ''
+        return ' Server message: ' + (text if len(text) <= 500 else text[:500] + '...')
+
     def request(self, path, method='GET', body=None, login=False, retry=True, deadline=None):
         headers = {'Accept': 'application/json', 'Content-Type': 'application/json'}
+        data = json.dumps(body) if body is not None else None
+        raw = self._send(path, method, headers, data, login, retry, deadline)[0]
+        if not raw:
+            if method == 'GET':
+                raise ManifoldError('Manifold returned an empty response for ' + path)
+            return None
+        try:
+            return json.loads(raw)
+        except (ValueError, UnicodeError):
+            raise ManifoldError('Manifold returned invalid JSON for ' + path, changed=method != 'GET')
+
+    def exchange(self, path, method, headers, data=None, deadline=None):
+        """Send a non-JSON request and return the response headers."""
+        return self._send(path, method, headers, data, deadline=deadline)[1]
+
+    def _send(self, path, method, headers, data, login=False, retry=True, deadline=None):
+        headers = dict(headers)
         if login:
             encoded = base64.b64encode(('{}:{}'.format(self.username, self.password)).encode()).decode('ascii')
             self.remember_secret(encoded)
@@ -66,27 +106,20 @@ class ManifoldClient:
         try:
             response = open_url(
                 self.base_url + path, method=method, headers=headers,
-                data=json.dumps(body) if body is not None else None,
+                data=data,
                 timeout=request_timeout, validate_certs=self.validate_certs,
                 cookies=self.cookies, follow_redirects='none',
                 unredirected_headers=['Authorization'], use_netrc=False,
             )
-            raw = response.read()
+            return response.read(), getattr(response, 'headers', None)
         except HTTPError as exc:
             status = exc.code
-            try:
-                detail = exc.read().decode('utf-8', 'replace').strip()
-            except (OSError, ValueError):
-                detail = ''
+            detail = self._error_detail(exc)
             exc.close()
             if status == 401 and not login and retry and self.username:
                 self.login(deadline=deadline)
-                return self.request(path, method, body, retry=False, deadline=deadline)
-            message = 'Manifold {} {} failed (HTTP {}).'.format(method, path, status)
-            if detail:
-                # The body carries the API's own explanation (e.g. name collisions).
-                message += ' ' + self._redact(detail[:500])
-            raise ManifoldError(message, status=status)
+                return self._send(path, method, headers, data, retry=False, deadline=deadline)
+            raise ManifoldError('Manifold {} {} failed (HTTP {}).{}'.format(method, path, status, detail), status=status)
         except (URLError, OSError, ValueError) as exc:
             detail = self._redact(str(exc))
             message = 'Manifold {} {} failed (HTTP -1). {}'.format(method, path, detail)
@@ -96,14 +129,6 @@ class ManifoldClient:
         finally:
             if response is not None:
                 response.close()
-        if not raw:
-            if method == 'GET':
-                raise ManifoldError('Manifold returned an empty response for ' + path)
-            return None
-        try:
-            return json.loads(raw)
-        except (ValueError, UnicodeError):
-            raise ManifoldError('Manifold returned invalid JSON for ' + path, changed=method != 'GET')
 
     def login(self, deadline=None):
         payload = self.request('/login', login=True, deadline=deadline)

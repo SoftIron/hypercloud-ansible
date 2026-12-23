@@ -21,7 +21,7 @@ def main():
             return
         # For checks that only need to succeed (the help of every module): capture the output and show it only on failure.
         # On a terminal ansible-doc would otherwise open a pager for each of the ~40 modules and wait for a key.
-        result = subprocess.run(list(map(str, command)), cwd=cwd, env=env, text=True, capture_output=True)
+        result = subprocess.run(list(map(str, command)), cwd=cwd, env=env, text=True, capture_output=True, check=False)
         if result.returncode:
             sys.stdout.write(result.stdout)
             sys.stderr.write(result.stderr)

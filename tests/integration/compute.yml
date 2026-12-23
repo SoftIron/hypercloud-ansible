@@ -1,0 +1,439 @@
+---
+- name: Verify VM and virtual router features using only new disposable resources
+  hosts: localhost
+  connection: local
+  gather_facts: false
+  vars:
+    ansible_python_interpreter: "{{ ansible_playbook_python }}"
+    test_name: "{{ hypercloud_test_name | default('') }}"
+    router_name: "{{ test_name }}-router"
+    saved_name: "{{ test_name }}-saved"
+    test_names: "{{ [test_name, router_name, saved_name] }}"
+    # Optional: hypercloud_host_id. Otherwise the first monitored host is used.
+    monitored_hosts: "{{ hosts_found.hosts | selectattr('state', 'in', [2, '2', 'monitored', 'MONITORED']) | map(attribute='id') | sort }}"
+    host_id: "{{ hypercloud_host_id | default(monitored_hosts | first | default(-1)) | int }}"
+  module_defaults:
+    hypercloud.ansible.host_info: &connection
+      validate_certs: "{{ hypercloud_validate_certs | default(true) | bool }}"
+    hypercloud.ansible.image: *connection
+    hypercloud.ansible.image_info: *connection
+    hypercloud.ansible.lock: *connection
+    hypercloud.ansible.router: *connection
+    hypercloud.ansible.router_info: *connection
+    hypercloud.ansible.router_instantiate: *connection
+    hypercloud.ansible.router_nic: *connection
+    hypercloud.ansible.security_group: *connection
+    hypercloud.ansible.security_group_info: *connection
+    hypercloud.ansible.template: *connection
+    hypercloud.ansible.template_info: *connection
+    hypercloud.ansible.vm: *connection
+    hypercloud.ansible.vm_deploy: *connection
+    hypercloud.ansible.vm_disk_image: *connection
+    hypercloud.ansible.vm_info: *connection
+    hypercloud.ansible.vm_group: *connection
+    hypercloud.ansible.vm_group_info: *connection
+    hypercloud.ansible.permissions: *connection
+    hypercloud.ansible.ownership: *connection
+    hypercloud.ansible.vm_nic: *connection
+    hypercloud.ansible.vm_power: *connection
+  tasks:
+    - name: Require an explicit opt-in and a disposable name
+      ansible.builtin.assert:
+        that:
+          - hypercloud_compute_test | default(false) | bool
+          - test_name.startswith('ansible-test-')
+          - hypercloud_datastore_id is defined
+          - hypercloud_network_id is defined
+          - not ansible_check_mode
+        fail_msg: >-
+          Set hypercloud_compute_test=true, a fresh hypercloud_test_name starting with ansible-test-,
+          hypercloud_datastore_id (an image datastore), and hypercloud_network_id (three free addresses).
+    - name: Look for existing VMs
+      hypercloud.ansible.vm_info:
+      register: vms_found
+    - name: Look for existing templates
+      hypercloud.ansible.template_info:
+      register: templates_found
+    - name: Look for existing images
+      hypercloud.ansible.image_info:
+      register: images_found
+    - name: Look for existing routers
+      hypercloud.ansible.router_info:
+      register: routers_found
+    - name: Look for existing security groups
+      hypercloud.ansible.security_group_info:
+      register: security_groups_found
+    - name: Refuse to take over existing resources
+      ansible.builtin.assert:
+        that:
+          - vms_found.vms | selectattr('name', 'search', '^' ~ test_name) | rejectattr('state', 'equalto', 'done') | length == 0
+          - templates_found.templates | selectattr('name', 'in', test_names) | length == 0
+          - images_found.images | selectattr('name', 'in', test_names) | length == 0
+          - routers_found.routers | selectattr('name', 'in', test_names) | length == 0
+          - security_groups_found.security_groups | selectattr('name', 'in', test_names) | length == 0
+        fail_msg: Choose a fresh hypercloud_test_name.
+    - name: Look for a host
+      hypercloud.ansible.host_info:
+      register: hosts_found
+    - name: Show the hosts and the one that will be used
+      ansible.builtin.debug:
+        msg:
+          states: "{{ dict(hosts_found.hosts | map(attribute='id') | zip(hosts_found.hosts | map(attribute='state'))) }}"
+          chosen: "{{ host_id }}"
+    - name: Require a host
+      ansible.builtin.assert:
+        that: host_id | int >= 0
+        fail_msg: No host reports the monitored state (2). Set hypercloud_host_id.
+
+    - name: Exercise VMs and routers with guarded cleanup
+      block:
+        - name: Create an empty 10 MiB disk image
+          hypercloud.ansible.image:
+            name: "{{ test_name }}"
+            datastore_id: "{{ hypercloud_datastore_id }}"
+            image_type: DATABLOCK
+            enabled: true
+            attributes:
+              SIZE: 10
+        - name: Read the disk image
+          hypercloud.ansible.image_info:
+            name: "{{ test_name }}"
+          register: source_image
+        - name: Create a small VM template
+          hypercloud.ansible.template:
+            name: "{{ test_name }}"
+            attributes:
+              CPU: "0.1"
+              VCPU: "1"
+              MEMORY: "128"
+          register: vm_template
+        - name: Create a security group without rules
+          hypercloud.ansible.security_group:
+            name: "{{ test_name }}"
+          register: security_group
+
+        - name: Create a held VM
+          hypercloud.ansible.vm:
+            name: "{{ test_name }}"
+            template_id: "{{ vm_template.resource_id }}"
+            hold: true
+            disks:
+              - image_id: "{{ source_image.images[0].id }}"
+            nics:
+              - network_id: "{{ hypercloud_network_id }}"
+          register: vm
+        - name: Deploy the VM on the chosen host
+          hypercloud.ansible.vm_deploy:
+            vm_id: "{{ vm.vm_id }}"
+            host_id: "{{ host_id }}"
+          register: deployed
+        - name: Repeat the deployment
+          hypercloud.ansible.vm_deploy:
+            vm_id: "{{ vm.vm_id }}"
+            host_id: "{{ host_id }}"
+          register: deployed_again
+        - name: Read the running VM
+          hypercloud.ansible.vm_info:
+            vm_id: "{{ vm.vm_id }}"
+          register: running_vm
+        - name: Attach the security group
+          hypercloud.ansible.vm_nic:
+            vm_id: "{{ vm.vm_id }}"
+            item_id: "{{ running_vm.vms[0].template.nic[0].id }}"
+            security_groups: ["{{ security_group.resource_id }}"]
+            wait_timeout: 60
+          register: attached
+        - name: Repeat attaching the security group
+          hypercloud.ansible.vm_nic:
+            vm_id: "{{ vm.vm_id }}"
+            item_id: "{{ running_vm.vms[0].template.nic[0].id }}"
+            security_groups: ["{{ security_group.resource_id }}"]
+          register: attached_again
+        - name: Lock the VM
+          hypercloud.ansible.lock:
+            resource_type: vm
+            resource_id: "{{ vm.vm_id }}"
+            level: manage
+            wait: false
+        - name: Read the locked VM
+          hypercloud.ansible.vm_info:
+            vm_id: "{{ vm.vm_id }}"
+          register: locked_vm
+        - name: Show the lock, security groups, and placement
+          ansible.builtin.debug:
+            msg:
+              lock: "{{ locked_vm.vms[0].lock | default('not reported') }}"
+              security_groups: "{{ locked_vm.vms[0].template.nic | map(attribute='security_groups') | list }}"
+              hosts: "{{ locked_vm.vms[0].history_records | map(attribute='host_id') | list }}"
+        - name: Confirm the lock
+          hypercloud.ansible.lock:
+            resource_type: vm
+            resource_id: "{{ vm.vm_id }}"
+            level: manage
+            wait_timeout: 30
+          register: locked
+        - name: Unlock the VM
+          hypercloud.ansible.lock:
+            resource_type: vm
+            resource_id: "{{ vm.vm_id }}"
+            state: unlocked
+            wait_timeout: 30
+          register: unlocked
+        - name: Power off the VM, which has no operating system to shut down
+          hypercloud.ansible.vm_power:
+            vm_id: "{{ vm.vm_id }}"
+            state: poweredoff
+            force: true
+          register: powered_off
+        - name: Save the disk as an image
+          hypercloud.ansible.vm_disk_image:
+            vm_id: "{{ vm.vm_id }}"
+            disk_id: "{{ running_vm.vms[0].template.disk[0].disk_id }}"
+            name: "{{ saved_name }}"
+            image_type: DATABLOCK
+          register: saved
+        - name: Repeat saving the disk
+          hypercloud.ansible.vm_disk_image:
+            vm_id: "{{ vm.vm_id }}"
+            disk_id: "{{ running_vm.vms[0].template.disk[0].disk_id }}"
+            name: "{{ saved_name }}"
+            image_type: DATABLOCK
+          register: saved_again
+        - name: Wait until the saved image is ready
+          hypercloud.ansible.image:
+            resource_id: "{{ saved.resource_id }}"
+            enabled: true
+          register: saved_ready
+        - name: Verify the VM results
+          ansible.builtin.assert:
+            that:
+              - vm.completed
+              - deployed.completed
+              - not deployed_again.changed
+              - attached.completed
+              - not attached_again.changed
+              - locked.completed
+              - not locked.changed
+              - unlocked.completed
+              - powered_off.completed
+              - saved.completed
+              - not saved_again.changed
+              - saved_ready.completed
+
+        - name: Create a virtual router template
+          hypercloud.ansible.template:
+            name: "{{ router_name }}"
+            attributes:
+              CPU: "0.1"
+              VCPU: "1"
+              MEMORY: "128"
+              VROUTER: "YES"
+          register: router_template
+        - name: Create a router
+          hypercloud.ansible.router:
+            name: "{{ router_name }}"
+          register: router
+        - name: Connect the router to the network
+          hypercloud.ansible.router_nic:
+            router_id: "{{ router.resource_id }}"
+            network_id: "{{ hypercloud_network_id }}"
+            wait_timeout: 60
+        - name: Create two router VMs in the hold state, which never start
+          hypercloud.ansible.router_instantiate: &router_vms
+            router_id: "{{ router.resource_id }}"
+            template_id: "{{ router_template.resource_id }}"
+            count: 2
+            name: "{{ router_name }}-%i"
+            hold: true
+            wait_timeout: 60
+          register: instantiated
+        - name: Repeat creating the router VMs
+          hypercloud.ansible.router_instantiate: *router_vms
+          register: instantiated_again
+        - name: Read all VMs
+          hypercloud.ansible.vm_info:
+          register: vms_found
+        - name: Show the router VMs
+          ansible.builtin.debug:
+            msg: "{{ dict(router_vms | map(attribute='name') | zip(router_vms | map(attribute='state'))) }}"
+          vars:
+            router_vms: "{{ vms_found.vms | selectattr('id', 'in', instantiated.instances) | list }}"
+        - name: Verify the router results
+          ansible.builtin.assert:
+            that:
+              - instantiated.completed
+              - instantiated.instances | length == 2
+              - not instantiated_again.changed
+
+        - name: Create a VM group
+          hypercloud.ansible.vm_group: &vm_group
+            name: "{{ test_name }}"
+            roles:
+              - name: test
+          register: vm_group
+        - name: Repeat creating the VM group
+          hypercloud.ansible.vm_group: *vm_group
+          register: vm_group_again
+        - name: Let the group use the VM group
+          hypercloud.ansible.permissions: &vm_group_permissions
+            resource_type: vm_group
+            resource_id: "{{ vm_group.resource_id }}"
+            permissions:
+              group_use: true
+              other_use: false
+            wait_timeout: 30
+          register: permitted
+        - name: Repeat the permissions
+          hypercloud.ansible.permissions: *vm_group_permissions
+          register: permitted_again
+        - name: Move the VM group to the users group, which has ID 1
+          hypercloud.ansible.ownership: &vm_group_ownership
+            resource_type: vm_group
+            resource_id: "{{ vm_group.resource_id }}"
+            group_id: 1
+            wait_timeout: 30
+          register: owned
+        - name: Repeat the ownership
+          hypercloud.ansible.ownership: *vm_group_ownership
+          register: owned_again
+        - name: Lock the VM group
+          hypercloud.ansible.lock:
+            resource_type: vm_group
+            resource_id: "{{ vm_group.resource_id }}"
+            level: manage
+            wait: false
+        - name: Read the locked VM group
+          hypercloud.ansible.vm_group_info:
+            resource_id: "{{ vm_group.resource_id }}"
+          register: locked_group
+        - name: Show how the API reports the VM group
+          ansible.builtin.debug:
+            var: locked_group.vm_groups[0]
+        - name: Confirm the VM group lock
+          hypercloud.ansible.lock:
+            resource_type: vm_group
+            resource_id: "{{ vm_group.resource_id }}"
+            level: manage
+            wait_timeout: 30
+          register: group_locked
+        - name: Unlock the VM group
+          hypercloud.ansible.lock: &vm_group_unlock
+            resource_type: vm_group
+            resource_id: "{{ vm_group.resource_id }}"
+            state: unlocked
+            wait_timeout: 30
+          register: group_unlocked
+        - name: Verify the VM group results
+          ansible.builtin.assert:
+            that:
+              - vm_group.completed
+              - not vm_group_again.changed
+              - permitted.completed
+              - not permitted_again.changed
+              - owned.completed
+              - not owned_again.changed
+              - group_locked.completed
+              - not group_locked.changed
+              - group_unlocked.completed
+      always:
+        - name: Read the VMs before cleanup
+          hypercloud.ansible.vm_info:
+          register: vms_found
+          ignore_errors: true
+        - name: Show the state of the test VMs, which explains any failure above
+          ansible.builtin.debug:
+            msg: "{{ item.id }} {{ item.name }}: {{ item.state }}/{{ item.lcm_state }}"
+          loop: "{{ vms_found.vms | default([]) | selectattr('name', 'search', '^' ~ test_name) | list }}"
+          loop_control:
+            label: "{{ item.name }}"
+        - name: Unlock the VM if a step failed while it was locked
+          hypercloud.ansible.lock:
+            resource_type: vm
+            resource_id: "{{ vm.vm_id }}"
+            state: unlocked
+            wait_timeout: 30
+          when: vm.vm_id | default(none, true) is not none
+          ignore_errors: true
+        - name: Delete the test VM and its disk
+          hypercloud.ansible.vm:
+            name: "{{ test_name }}"
+            state: absent
+            disk_policy: discard_nonpersistent
+            force: true
+          ignore_errors: true
+        - name: Delete the test router, which also deletes its VMs
+          hypercloud.ansible.router:
+            name: "{{ router_name }}"
+            state: absent
+          ignore_errors: true
+        - name: Wait for the router VMs to disappear
+          hypercloud.ansible.vm_info:
+          register: vms_found
+          until: >-
+            vms_found.vms | default([]) | selectattr('name', 'search', '^' ~ test_name)
+            | rejectattr('state', 'equalto', 'done') | length == 0
+          retries: 12
+          delay: 5
+          ignore_errors: true
+        - name: Delete the test images once no VM uses them
+          hypercloud.ansible.image:
+            name: "{{ item }}"
+            state: absent
+          loop: "{{ [test_name, saved_name] }}"
+          register: image_deleted
+          until: image_deleted is succeeded
+          retries: 5
+          delay: 5
+          ignore_errors: true
+        - name: Delete the test templates
+          hypercloud.ansible.template:
+            name: "{{ item }}"
+            state: absent
+          loop: "{{ [test_name, router_name] }}"
+          ignore_errors: true
+        - name: Unlock the VM group if a step failed while it was locked
+          hypercloud.ansible.lock: *vm_group_unlock
+          when: vm_group.resource_id | default(none, true) is not none
+          ignore_errors: true
+        - name: Delete the test VM group by ID, because its list can be incomplete
+          hypercloud.ansible.vm_group:
+            resource_id: "{{ vm_group.resource_id }}"
+            state: absent
+          register: vm_group_deleted
+          when: vm_group.resource_id | default(none, true) is not none
+          ignore_errors: true
+        - name: Delete the test security group
+          hypercloud.ansible.security_group:
+            name: "{{ test_name }}"
+            state: absent
+          ignore_errors: true
+        - name: Look for leftover VMs
+          hypercloud.ansible.vm_info:
+          register: vms_found
+        - name: Look for leftover templates
+          hypercloud.ansible.template_info:
+          register: templates_found
+        - name: Look for leftover images
+          hypercloud.ansible.image_info:
+          register: images_found
+        - name: Look for leftover routers
+          hypercloud.ansible.router_info:
+          register: routers_found
+        - name: Look for leftover security groups
+          hypercloud.ansible.security_group_info:
+          register: security_groups_found
+        - name: Confirm that nothing is left behind
+          ansible.builtin.assert:
+            that: leftovers | length == 0
+            fail_msg: "Delete these by hand, VMs first: {{ leftovers | join(', ') }}"
+          vars:
+            left_vms: "{{ vms_found.vms | selectattr('name', 'search', '^' ~ test_name) | rejectattr('state', 'equalto', 'done') | map(attribute='name') }}"
+            left_templates: "{{ templates_found.templates | map(attribute='name') | select('in', test_names) }}"
+            left_images: "{{ images_found.images | map(attribute='name') | select('in', test_names) }}"
+            left_routers: "{{ routers_found.routers | map(attribute='name') | select('in', test_names) }}"
+            left_groups: "{{ security_groups_found.security_groups | map(attribute='name') | select('in', test_names) }}"
+            leftovers: >-
+              {{ left_vms | map('regex_replace', '^', 'VM ') | list + left_templates | map('regex_replace', '^', 'template ') | list
+              + left_images | map('regex_replace', '^', 'image ') | list + left_routers | map('regex_replace', '^', 'router ') | list
+              + left_groups | map('regex_replace', '^', 'security group ') | list
+              + (['VM group ' ~ test_name] if vm_group_deleted is failed else []) }}

@@ -20,25 +20,46 @@ def safe_user(value):
     return value
 
 
+# These records have no owner or group.
+UNOWNED = ('cluster', 'datacenter', 'zone')
+
+
+def system_main():
+    module = AnsibleModule(argument_spec=connection_argument_spec(), required_one_of=[['username', 'token']],
+                           required_together=[['username', 'password']],
+                           mutually_exclusive=[['username', 'token'], ['password', 'token']], supports_check_mode=True)
+    try:
+        client = ManifoldClient(**{key: module.params[key] for key in connection_argument_spec()}, register_secret=module.no_log_values.add)
+        payload = client.request('/v2/cloud/system/version')
+        version = payload.get('version') if isinstance(payload, dict) else None
+        if not isinstance(version, str) or not version:
+            raise ManifoldError('Unexpected Manifold response: expected version')
+    except ManifoldError as exc:
+        result = dict(msg=str(exc), changed=False)
+        if exc.status is not None:
+            result['status'] = exc.status
+        module.fail_json(**result)
+    module.exit_json(changed=False, version=version)
+
+
 def main(kind):
-    identifier = 'resource_id' if kind in ('security_group', 'router', 'marketplace', 'marketplace_app', 'user', 'group', 'host', 'vm_group') else kind + '_id'
+    identifier = kind + '_id' if kind in ('template', 'network', 'image', 'datastore') else 'resource_id'
     module = AnsibleModule(
         argument_spec=dict(**connection_argument_spec(), **{
             identifier: dict(type='int'), 'name': dict(type='str'),
-            'user_id': dict(type='int'), 'group_id': dict(type='int'),
-        }),
+        }, **({} if kind in UNOWNED else dict(user_id=dict(type='int'), group_id=dict(type='int')))),
         required_one_of=[['username', 'token']], required_together=[['username', 'password']],
         mutually_exclusive=[['username', 'token'], ['password', 'token'], [identifier, 'name']],
         supports_check_mode=True,
     )
     params = module.params
     for key in (identifier, 'user_id', 'group_id'):
-        if params[key] is not None and params[key] < 0:
+        if params.get(key) is not None and params[key] < 0:
             module.fail_json(msg=key + ' must be nonnegative')
     try:
         client = ManifoldClient(**{key: params[key] for key in connection_argument_spec()}, register_secret=module.no_log_values.add)
         records = resource_records(client, kind, params[identifier])
-        records = scoped(records, params['name'], params['user_id'], params['group_id'])
+        records = scoped(records, params['name'], params.get('user_id'), params.get('group_id'))
     except ManifoldError as exc:
         result = dict(msg=str(exc), changed=False)
         if exc.status is not None:

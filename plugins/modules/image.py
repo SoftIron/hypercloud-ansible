@@ -61,6 +61,18 @@ options:
   persistent:
     type: bool
     description: Reconcile the image persistence flag through its dedicated endpoint.
+  image_type:
+    type: str
+    description: Image type; changed through its dedicated endpoint on an existing image.
+    choices:
+    - OS
+    - CDROM
+    - DATABLOCK
+    version_added: 0.6.0
+  enabled:
+    type: bool
+    description: Whether new VMs may use the image. Disabling an image that is in use is refused.
+    version_added: 0.6.0
 author:
 - HyperCloud Ansible contributors (!UNKNOWN)
 attributes:

@@ -39,6 +39,7 @@ options:
     - router
     - marketplace
     - marketplace_app
+    - vm_group
   resource_id:
     type: int
     description: Existing resource ID.

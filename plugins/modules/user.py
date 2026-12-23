@@ -53,10 +53,10 @@ options:
     description: New user password, distinct from the API login password.
   auth_driver:
     type: str
-    description: Creation-only authentication driver; defaults to core when creating.
+    description: Creation-only authentication driver; the platform default applies when omitted.
   group_ids:
     type: list
-    description: Creation-only group IDs; use user_group for existing memberships.
+    description: Group IDs, required when creating a user and ignored afterwards; use user_group for existing memberships.
     elements: int
   enabled:
     type: bool
@@ -85,6 +85,8 @@ EXAMPLES = r'''
     name: example
     state: present
     target_password: '{{ new_user_password }}'
+    group_ids:
+    - 1
 '''
 
 RETURN = r'''

@@ -50,6 +50,24 @@ class ClientTests(unittest.TestCase):
         self.assertIn('validate_certs: false', str(caught.exception))
         self.assertEqual(transport.call_count, 1)
 
+    def test_http_errors_include_the_redacted_server_message(self):
+        client = ManifoldClient('https://cloud.example.com', token='private')
+        client.remember_secret('line one\nline two')
+        cases = (
+            (b'{"error": "[one.user.allocate] bad private\\n value", "details": ["x"]}',
+             " Server message: [one.user.allocate] bad [REDACTED] value; ['x']"),
+            (b'failed: line one\nline two\x1b[0m', ' Server message: failed: [REDACTED] [0m'),
+            (b'<html>private</html>', ''), (b'', ''), (b'{}', ''), (b'\xff' * 600, ' Server message: ' + '\ufffd' * 500 + '...'),
+        )
+        for body, expected in cases:
+            failure = HTTPError('', 500, '', {}, io.BytesIO(body))
+            with self.subTest(body=body[:40]), patch(
+                    'ansible_collections.hypercloud.ansible.plugins.module_utils.client.open_url', side_effect=failure):
+                with self.assertRaises(ManifoldError) as caught:
+                    client.request('/v2/cloud/user', method='POST', body={})
+                self.assertEqual(str(caught.exception), 'Manifold POST /v2/cloud/user failed (HTTP 500).' + expected)
+                self.assertEqual(caught.exception.status, 500)
+
     def test_empty_and_malformed_mutation_responses(self):
         client = ManifoldClient('https://cloud.example.com', token='t')
         with patch('ansible_collections.hypercloud.ansible.plugins.module_utils.client.open_url', return_value=io.BytesIO(b'')):

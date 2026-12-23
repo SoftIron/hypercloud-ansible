@@ -1,0 +1,295 @@
+---
+- name: Verify tenant and network features using only new disposable resources
+  hosts: localhost
+  connection: local
+  gather_facts: false
+  vars:
+    ansible_python_interpreter: "{{ ansible_playbook_python }}"
+    test_name: "{{ hypercloud_test_name | default('') }}"
+    address: 192.0.2.10
+    # Optional: hypercloud_vlan_id, and hypercloud_reference_network_id to copy the driver and physical device from.
+    reference: "{{ reference_network.networks[0] | default({}) }}"
+    vlan: "{{ {'VLAN_ID': hypercloud_vlan_id | string} if hypercloud_vlan_id is defined else {} }}"
+    phydev: "{{ {'PHYDEV': reference.phydev} if reference.phydev | default('') else {} }}"
+    base_network:
+      VN_MAD: "{{ reference.vnmad | default('bridge', true) }}"
+      BRIDGE: ansibletest0
+  module_defaults:
+    hypercloud.ansible.user: &connection
+      validate_certs: "{{ hypercloud_validate_certs | default(true) | bool }}"
+    hypercloud.ansible.user_info: *connection
+    hypercloud.ansible.user_group: *connection
+    hypercloud.ansible.group: *connection
+    hypercloud.ansible.group_info: *connection
+    hypercloud.ansible.group_admin: *connection
+    hypercloud.ansible.quota: *connection
+    hypercloud.ansible.network: *connection
+    hypercloud.ansible.network_info: *connection
+    hypercloud.ansible.network_address_range: *connection
+    hypercloud.ansible.network_lease: *connection
+    hypercloud.ansible.lock: *connection
+  tasks:
+    - name: Require an explicit opt-in and a disposable name
+      ansible.builtin.assert:
+        that:
+          - hypercloud_tenancy_test | default(false) | bool
+          - test_name.startswith('ansible-test-')
+          - not ansible_check_mode
+        fail_msg: Set hypercloud_tenancy_test=true and a fresh hypercloud_test_name starting with ansible-test-.
+    - name: Look for an existing user
+      hypercloud.ansible.user_info:
+        name: "{{ test_name }}"
+      register: users
+    - name: Look for existing groups
+      hypercloud.ansible.group_info:
+      register: groups_found
+    - name: Look for an existing network
+      hypercloud.ansible.network_info:
+        name: "{{ test_name }}"
+      register: networks
+    - name: Refuse to take over existing resources
+      ansible.builtin.assert:
+        that:
+          - users.users | length == 0
+          - groups_found.groups | selectattr('name', 'in', [test_name, test_name ~ '-home']) | length == 0
+          - networks.networks | length == 0
+        fail_msg: Choose a fresh hypercloud_test_name.
+
+    - name: Read the reference network
+      hypercloud.ansible.network_info:
+        network_id: "{{ hypercloud_reference_network_id }}"
+      register: reference_network
+      when: hypercloud_reference_network_id is defined
+    - name: Show how the test network will be defined
+      ansible.builtin.debug:
+        msg: "{{ base_network | combine(vlan, phydev) }}"
+
+    - name: Exercise tenancy and networking with guarded cleanup
+      block:
+        - name: Create a group
+          hypercloud.ansible.group:
+            name: "{{ test_name }}"
+          register: group
+        - name: Create a second group as the initial home of the user
+          hypercloud.ansible.group:
+            name: "{{ test_name }}-home"
+          register: home
+        - name: Create a user with a random password
+          hypercloud.ansible.user:
+            name: "{{ test_name }}"
+            target_password: "{{ lookup('ansible.builtin.password', '/dev/null', length=24) }}"
+            group_ids:
+              - "{{ home.resource_id }}"
+          register: user
+        - name: Add the user to the group
+          hypercloud.ansible.user_group:
+            user_id: "{{ user.resource_id }}"
+            group_id: "{{ group.resource_id }}"
+          register: member
+        - name: Make the user a group administrator
+          hypercloud.ansible.group_admin:
+            user_id: "{{ user.resource_id }}"
+            group_id: "{{ group.resource_id }}"
+          register: admin
+        - name: Repeat the administrator grant
+          hypercloud.ansible.group_admin:
+            user_id: "{{ user.resource_id }}"
+            group_id: "{{ group.resource_id }}"
+          register: admin_again
+        - name: Revoke group administration
+          hypercloud.ansible.group_admin:
+            user_id: "{{ user.resource_id }}"
+            group_id: "{{ group.resource_id }}"
+            state: absent
+          register: admin_revoked
+        - name: Read the user before the quota and primary group changes
+          hypercloud.ansible.user_info:
+            resource_id: "{{ user.resource_id }}"
+          register: user_before
+        - name: Limit the user to ten VMs
+          hypercloud.ansible.quota:
+            resource_type: user
+            resource_id: "{{ user.resource_id }}"
+            instance_quota:
+              instances: 10
+          register: limited
+        - name: Repeat the limit
+          hypercloud.ansible.quota:
+            resource_type: user
+            resource_id: "{{ user.resource_id }}"
+            instance_quota:
+              instances: 10
+          register: limited_again
+        - name: Change the primary group
+          hypercloud.ansible.user_group:
+            user_id: "{{ user.resource_id }}"
+            group_id: "{{ group.resource_id }}"
+            primary: true
+          register: primary
+        - name: Read the user again
+          hypercloud.ansible.user_info:
+            resource_id: "{{ user.resource_id }}"
+          register: user_after
+        - name: Show quota and membership before and after
+          ansible.builtin.debug:
+            msg:
+              quota_before: "{{ user_before.users[0].instance_quota | default(none) }}"
+              quota_after: "{{ user_after.users[0].instance_quota | default(none) }}"
+              test_group: "{{ group.resource_id }}"
+              home_group: "{{ home.resource_id }}"
+              primary_before: "{{ user_before.users[0].group_id }}"
+              primary_after: "{{ user_after.users[0].group_id }}"
+              groups_before: "{{ user_before.users[0].groups }}"
+              groups_after: "{{ user_after.users[0].groups }}"
+        - name: Verify the tenancy results
+          ansible.builtin.assert:
+            that:
+              - member.completed
+              - admin.completed
+              - not admin_again.changed
+              - admin_revoked.completed
+              - limited.completed
+              - not limited_again.changed
+              - primary.completed
+
+        - name: Define a network that no VM uses
+          hypercloud.ansible.network:
+            name: "{{ test_name }}"
+            attributes: "{{ base_network | combine(vlan, phydev) }}"
+            wait_timeout: 60
+          register: network
+        - name: Add a documentation-only address range
+          hypercloud.ansible.network_address_range:
+            network_id: "{{ network.resource_id }}"
+            type: ip4
+            ip: "{{ address }}"
+            size: 5
+          register: address_range
+        - name: Grow the range
+          hypercloud.ansible.network_address_range:
+            network_id: "{{ network.resource_id }}"
+            ip: "{{ address }}"
+            size: 8
+          register: grown
+        - name: Hold an address
+          hypercloud.ansible.network_lease:
+            network_id: "{{ network.resource_id }}"
+            ip: "{{ address }}"
+            wait_timeout: 30
+          register: held
+        - name: Repeat the hold
+          hypercloud.ansible.network_lease:
+            network_id: "{{ network.resource_id }}"
+            ip: "{{ address }}"
+          register: held_again
+        - name: Release the address
+          hypercloud.ansible.network_lease:
+            network_id: "{{ network.resource_id }}"
+            ip: "{{ address }}"
+            state: released
+            wait_timeout: 30
+          register: released
+        - name: Lock the network
+          hypercloud.ansible.lock:
+            resource_type: network
+            resource_id: "{{ network.resource_id }}"
+            level: manage
+            wait: false
+        - name: Read the locked network
+          hypercloud.ansible.network_info:
+            network_id: "{{ network.resource_id }}"
+          register: locked_record
+        - name: Show how the API reports the lock
+          ansible.builtin.debug:
+            var: locked_record.networks[0].lock
+        - name: Confirm the lock
+          hypercloud.ansible.lock:
+            resource_type: network
+            resource_id: "{{ network.resource_id }}"
+            level: manage
+            wait_timeout: 30
+          register: locked
+        - name: Unlock the network
+          hypercloud.ansible.lock:
+            resource_type: network
+            resource_id: "{{ network.resource_id }}"
+            state: unlocked
+            wait_timeout: 30
+          register: unlocked
+        - name: Remove the range
+          hypercloud.ansible.network_address_range:
+            network_id: "{{ network.resource_id }}"
+            ip: "{{ address }}"
+            state: absent
+          register: range_removed
+        - name: Verify the network results
+          ansible.builtin.assert:
+            that:
+              - address_range.completed
+              - grown.actions == ['resize']
+              - held.completed
+              - not held_again.changed
+              - released.completed
+              - locked.completed
+              - not locked.changed
+              - unlocked.completed
+              - range_removed.completed
+      always:
+        - name: Read the network before cleanup
+          hypercloud.ansible.network_info:
+            name: "{{ test_name }}"
+          register: final_network
+          ignore_errors: true
+        - name: Show the raw address ranges, which explain any failure above
+          ansible.builtin.debug:
+            msg: "{{ final_network.networks | default([]) | map(attribute='arpool', default=none) | list }}"
+        - name: Unlock the network if a step failed while it was locked
+          hypercloud.ansible.lock:
+            resource_type: network
+            resource_id: "{{ final_network.networks[0].id }}"
+            state: unlocked
+          when: final_network.networks | default([]) | length == 1
+          ignore_errors: true
+        - name: Release the address if a step failed while it was held
+          hypercloud.ansible.network_lease:
+            network_id: "{{ final_network.networks[0].id }}"
+            ip: "{{ address }}"
+            state: released
+          when: final_network.networks | default([]) | length == 1
+          ignore_errors: true
+        - name: Delete the test network
+          hypercloud.ansible.network:
+            name: "{{ test_name }}"
+            state: absent
+          ignore_errors: true
+        - name: Delete the test user
+          hypercloud.ansible.user:
+            name: "{{ test_name }}"
+            state: absent
+          ignore_errors: true
+        - name: Delete the test groups
+          hypercloud.ansible.group:
+            name: "{{ item }}"
+            state: absent
+          loop:
+            - "{{ test_name }}"
+            - "{{ test_name }}-home"
+          ignore_errors: true
+        - name: Look for leftover users
+          hypercloud.ansible.user_info:
+            name: "{{ test_name }}"
+          register: users
+        - name: Look for leftover groups
+          hypercloud.ansible.group_info:
+          register: groups_found
+        - name: Look for leftover networks
+          hypercloud.ansible.network_info:
+            name: "{{ test_name }}"
+          register: networks
+        - name: Confirm that nothing is left behind
+          ansible.builtin.assert:
+            that:
+              - users.users | length == 0
+              - groups_found.groups | selectattr('name', 'in', [test_name, test_name ~ '-home']) | length == 0
+              - networks.networks | length == 0
+            fail_msg: "Delete the remaining {{ test_name }} user, group, or network by hand."

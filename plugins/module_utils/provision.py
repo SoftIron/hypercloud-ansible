@@ -5,9 +5,10 @@ import math
 
 from ansible_collections.hypercloud.ansible.plugins.module_utils.child_plan import plan as plan_children
 from ansible_collections.hypercloud.ansible.plugins.module_utils.exceptions import ManifoldError
+from ansible_collections.hypercloud.ansible.plugins.module_utils.masking import maskable
 from ansible_collections.hypercloud.ansible.plugins.module_utils.reconcile import desired_fields, differences, redacted, render, summary
 from ansible_collections.hypercloud.ansible.plugins.module_utils.resources import in_scope, resource_records, unique_vm
-from ansible_collections.hypercloud.ansible.plugins.module_utils.states import classify
+from ansible_collections.hypercloud.ansible.plugins.module_utils.states import classify, failed, reported_error
 from ansible_collections.hypercloud.ansible.plugins.module_utils.template_data import matches, observed, render as render_vectors
 from ansible_collections.hypercloud.ansible.plugins.module_utils.wait import Deadline, WaitTimeout
 
@@ -39,7 +40,8 @@ class VMOperation:
         self.vm_group = self._vm_group(params.get('vm_group'))
         for group in ('context', 'metadata'):
             for value in self.desired.get(group, {}).values():
-                client.remember_secret(value)
+                if maskable(value):
+                    client.remember_secret(value)
 
     def _validate(self):
         p = self.params
@@ -232,12 +234,13 @@ class VMOperation:
             current = classify(self.vm)
         return current
 
-    def _wait_until(self, predicate, missing=False):
+    def _wait_until(self, predicate, missing=False, tolerate_failed=False):
         while True:
             vm = self._read(self.vm_id, missing=missing)
             if predicate(vm):
                 return
-            if vm is not None:
+            # A failed VM keeps reporting its failure until the accepted deletion takes effect.
+            if vm is not None and not (tolerate_failed and failed(vm)):
                 classify(vm)
             self.deadline.pause()
 
@@ -292,7 +295,9 @@ class VMOperation:
             self.vm = None
             return self.result(completed=True)
         # Existing cleanup may already be terminating this VM: observe without replay.
-        while classify(self.vm) == 'transitional':
+        if failed(self.vm) and not self.params.get('force'):
+            raise ManifoldError('VM is in a failure state; set force: true to delete it, or use vm_recover.' + reported_error(self.vm))
+        while not failed(self.vm) and classify(self.vm) == 'transitional':
             if not self.deadline:
                 raise ManifoldError('VM is transitional; enable waiting before deletion')
             self.deadline.pause()
@@ -306,14 +311,19 @@ class VMOperation:
             if not isinstance(disks, list) or any(not isinstance(disk, dict) or disk.get('persistent') not in (True, 'YES', 'yes') for disk in disks):
                 raise ManifoldError('Deletion would discard nonpersistent or unclassified disks; explicitly use disk_policy: discard_nonpersistent')
         self.before, self.after = dict(exists=True, vm_id=self.vm_id), dict(exists=False)
-        action = 'terminate-hard' if self.params.get('force') else 'terminate'
+        # Reaching this point with a failed VM requires force; ordinary termination does not apply to it.
+        broken = failed(self.vm)
+        action = 'recover_delete' if broken else 'terminate-hard' if self.params.get('force') else 'terminate'
         if self.check_mode:
             self.actions = [action]
             return self.result(predicted=True)
-        self._action(action)
+        if broken:
+            self._mutate(action, '/v2/cloud/instance/{}/recover'.format(self.vm_id), {'operation': 'delete'})
+        else:
+            self._action(action)
         if not self.params.get('wait', True):
             return self.result()
-        self._wait_until(lambda vm: vm is None or str(vm.get('state', '')).lower() == 'done', missing=True)
+        self._wait_until(lambda vm: vm is None or str(vm.get('state', '')).lower() == 'done', missing=True, tolerate_failed=broken)
         self.vm = None
         return self.result(completed=True)
 

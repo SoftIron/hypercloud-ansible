@@ -1,0 +1,150 @@
+---
+- name: Verify 0.6.0 features using only new disposable resources
+  hosts: localhost
+  connection: local
+  gather_facts: false
+  vars:
+    ansible_python_interpreter: "{{ ansible_playbook_python }}"
+    certs: "{{ hypercloud_validate_certs | default(true) | bool }}"
+    test_name: "{{ hypercloud_test_name | default('') }}"
+  tasks:
+    - name: Require an explicit opt-in and a disposable name
+      ansible.builtin.assert:
+        that:
+          - hypercloud_platform_test | default(false) | bool
+          - test_name.startswith('ansible-test-')
+          - hypercloud_datastore_id is defined
+          - hypercloud_network_id is defined
+          - not ansible_check_mode
+        fail_msg: >-
+          Set hypercloud_platform_test=true, a fresh hypercloud_test_name starting with ansible-test-,
+          hypercloud_datastore_id (an image datastore), and hypercloud_network_id.
+
+    - name: Read the system version
+      hypercloud.ansible.system_info:
+        validate_certs: "{{ certs }}"
+      register: system
+    - name: Read clusters
+      hypercloud.ansible.cluster_info:
+        validate_certs: "{{ certs }}"
+      register: clusters
+    - name: Read zones
+      hypercloud.ansible.zone_info:
+        validate_certs: "{{ certs }}"
+      register: zones
+    - name: Read datacenters
+      hypercloud.ansible.datacenter_info:
+        validate_certs: "{{ certs }}"
+      register: datacenters
+    - name: Show the platform
+      ansible.builtin.debug:
+        msg:
+          version: "{{ system.version }}"
+          clusters: "{{ clusters.clusters | map(attribute='name') | list }}"
+          zones: "{{ zones.zones | map(attribute='name') | list }}"
+          datacenters: "{{ datacenters.datacenters | map(attribute='name') | list }}"
+
+    - name: Look for existing resources with the test name
+      hypercloud.ansible.image_info:
+        name: "{{ test_name }}"
+        validate_certs: "{{ certs }}"
+      register: images
+    - name: Look for an existing router with the test name
+      hypercloud.ansible.router_info:
+        name: "{{ test_name }}"
+        validate_certs: "{{ certs }}"
+      register: routers
+    - name: Refuse to take over existing resources
+      ansible.builtin.assert:
+        that:
+          - images.images | length == 0
+          - routers.routers | length == 0
+        fail_msg: Choose a fresh hypercloud_test_name.
+
+    - name: Exercise images and routers with guarded cleanup
+      block:
+        - name: Create an empty 10 MiB image
+          hypercloud.ansible.image:
+            name: "{{ test_name }}"
+            datastore_id: "{{ hypercloud_datastore_id }}"
+            image_type: DATABLOCK
+            enabled: true
+            attributes:
+              SIZE: 10
+            validate_certs: "{{ certs }}"
+          register: image
+        - name: Disable the image
+          hypercloud.ansible.image:
+            resource_id: "{{ image.resource_id }}"
+            enabled: false
+            validate_certs: "{{ certs }}"
+          register: disabled
+        - name: Read the disabled image
+          hypercloud.ansible.image_info:
+            image_id: "{{ image.resource_id }}"
+            validate_certs: "{{ certs }}"
+          register: disabled_record
+        - name: Repeat disabling
+          hypercloud.ansible.image:
+            resource_id: "{{ image.resource_id }}"
+            enabled: false
+            validate_certs: "{{ certs }}"
+          register: disabled_again
+        - name: Enable the image and change its type
+          hypercloud.ansible.image:
+            resource_id: "{{ image.resource_id }}"
+            enabled: true
+            image_type: OS
+            validate_certs: "{{ certs }}"
+          register: enabled
+        - name: Verify the image results
+          ansible.builtin.assert:
+            that:
+              - disabled.completed
+              - disabled_record.images[0].state == 3
+              - not disabled_again.changed
+              - enabled.completed
+
+        - name: Create a router without instances
+          hypercloud.ansible.router:
+            name: "{{ test_name }}"
+            validate_certs: "{{ certs }}"
+          register: router
+        - name: Add a router NIC
+          hypercloud.ansible.router_nic:
+            router_id: "{{ router.resource_id }}"
+            network_id: "{{ hypercloud_network_id }}"
+            wait_timeout: 60
+            validate_certs: "{{ certs }}"
+          register: nic
+        - name: Repeat adding the router NIC
+          hypercloud.ansible.router_nic:
+            router_id: "{{ router.resource_id }}"
+            network_id: "{{ hypercloud_network_id }}"
+            validate_certs: "{{ certs }}"
+          register: nic_again
+        - name: Remove the router NIC
+          hypercloud.ansible.router_nic:
+            router_id: "{{ router.resource_id }}"
+            nic_id: "{{ nic.resource_id }}"
+            state: absent
+            wait_timeout: 60
+            validate_certs: "{{ certs }}"
+          register: nic_removed
+        - name: Verify the router results
+          ansible.builtin.assert:
+            that:
+              - nic.completed
+              - not nic_again.changed
+              - nic_removed.completed
+      always:
+        - name: Delete the test router
+          hypercloud.ansible.router:
+            name: "{{ test_name }}"
+            state: absent
+            validate_certs: "{{ certs }}"
+        - name: Delete the test image
+          hypercloud.ansible.image:
+            name: "{{ test_name }}"
+            state: absent
+            validate_certs: "{{ certs }}"

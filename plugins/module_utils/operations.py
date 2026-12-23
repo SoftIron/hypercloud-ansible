@@ -2,6 +2,7 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 """Shared Phase 4 mutation accounting and bounded observation."""
 from ansible_collections.hypercloud.ansible.plugins.module_utils.exceptions import ManifoldError
+from ansible_collections.hypercloud.ansible.plugins.module_utils.masking import leaves, maskable
 from ansible_collections.hypercloud.ansible.plugins.module_utils.wait import Deadline, WaitTimeout
 
 
@@ -24,21 +25,13 @@ class Operation:
         self.pending = None
         self.observation = None
         for key, value in params.items():
-            if key.endswith('_id') and value is not None and value < 0:
+            if key.endswith('_id') and isinstance(value, int) and value < 0:
                 raise ManifoldError(key + ' must be nonnegative')
-        self.protect(params.get('attributes', {}))
-        self.protect(params.get('target_password'))
-        self.protect(params.get('args'))
-
-    def protect(self, value):
-        if isinstance(value, dict):
-            for item in value.values():
-                self.protect(item)
-        elif isinstance(value, list):
-            for item in value:
-                self.protect(item)
-        elif isinstance(value, str) and value:
-            self.client.remember_secret(value)
+        if params.get('target_password'):
+            self.client.remember_secret(params['target_password'])
+        for value in leaves([params.get('attributes'), params.get('args')]):
+            if maskable(value):
+                self.client.remember_secret(value)
 
     def result(self, completed=False):
         result = dict(changed=self.submitted or self.unknown or (self.check and bool(self.actions)),
@@ -72,6 +65,13 @@ class Operation:
         self.actions.append(label)
         self.pending = None
         return response
+
+    def read_vm(self):
+        vm = self.client.vms(self.p['vm_id'], deadline=self.deadline)[0]
+        if vm.get('id') != self.p['vm_id']:
+            raise ManifoldError('VM read returned an unexpected ID')
+        self.vm = vm
+        return vm
 
     def poll(self, read, ready):
         while True:

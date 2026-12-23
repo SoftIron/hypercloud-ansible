@@ -4,8 +4,9 @@
 import re
 
 from ansible_collections.hypercloud.ansible.plugins.module_utils.exceptions import ManifoldError
+from ansible_collections.hypercloud.ansible.plugins.module_utils.image_states import BUSY, ENABLED, image_state, image_type
 from ansible_collections.hypercloud.ansible.plugins.module_utils.operations import Operation
-from ansible_collections.hypercloud.ansible.plugins.module_utils.resources import resource_records, scoped, RESOURCE_PATHS
+from ansible_collections.hypercloud.ansible.plugins.module_utils.resources import action_route, resource_records, scoped, RESOURCE_PATHS
 from ansible_collections.hypercloud.ansible.plugins.module_utils.template_data import matches, normalize, render, resource_tree
 from ansible_collections.hypercloud.ansible.plugins.module_utils.wait import WaitTimeout
 
@@ -36,6 +37,8 @@ class ResourceOperation(Operation):
             if not params['name'].strip():
                 raise ManifoldError('name must not be empty')
             self.desired['NAME'] = params['name']
+        if kind == 'image' and params.get('image_type') and 'TYPE' in self.desired:
+            raise ManifoldError('Use either image_type or attributes.TYPE')
         if kind == 'vm_group':
             self._vm_group_fields(params)
         if self.identifier is None and params.get('name') is None:
@@ -113,12 +116,13 @@ class ResourceOperation(Operation):
         if self.kind != 'marketplace_app':
             return self.root
         market = self.p.get('market_id')
-        if market is None and record is not None:
-            market = record.get('marketplace_id')
+        if record is not None:
+            if market is not None and record.get('marketplace_id') != market:
+                raise ManifoldError('Application does not belong to market_id')
+            return self.root
         if market is None:
-            raise ManifoldError('market_id is required for marketplace application writes')
-        if record is not None and record.get('marketplace_id') != market:
-            raise ManifoldError('Application does not belong to market_id')
+            raise ManifoldError('market_id is required to create a marketplace application')
+        # Only allocation is nested under the parent marketplace.
         return '/v2/cloud/market/{}/app'.format(market)
 
     def create(self):
@@ -142,12 +146,19 @@ class ResourceOperation(Operation):
         elif self.kind == 'user':
             if p.get('target_password') is None:
                 raise ManifoldError('target_password is required when creating a user')
-            body = dict(username=p['name'], password=p['target_password'], auth=p.get('auth_driver') or 'core', gids=p.get('group_ids') or [])
+            if not p.get('group_ids'):
+                # The backend rejects an omitted or empty group array.
+                raise ManifoldError('group_ids must list at least one group when creating a user')
+            body = dict(username=p['name'], password=p['target_password'], gids=p['group_ids'])
+            if p.get('auth_driver'):
+                body['auth'] = p['auth_driver']
         elif self.kind == 'group':
             body = dict(name=p['name'])
         else:
             body = {self.spec['field']: render(self.desired)}
             if self.kind == 'image':
+                if p.get('image_type'):
+                    body['template'] = render(dict(self.desired, TYPE=p['image_type']))
                 if p.get('datastore_id') is None:
                     raise ManifoldError('datastore_id is required for image import/creation')
                 body.update(datastore=p['datastore_id'], enforce_capacity=p.get('enforce_capacity', True))
@@ -187,6 +198,20 @@ class ResourceOperation(Operation):
                 raise ManifoldError('Image persistence is not observable as a boolean or 0/1')
             if bool(actual) != p['persistent']:
                 self.write('persistent', self.root + '/{}/persistent'.format(self.identifier), {'persistent': p['persistent']})
+        if self.kind == 'image' and p.get('image_type') and image_type(record) != p['image_type']:
+            self.write('type', self.root + '/{}/type'.format(self.identifier), {'type': p['image_type']})
+        if self.kind == 'image' and p.get('enabled') is not None:
+            if image_state(record) in BUSY:
+                self.poll(self.read, lambda current: image_state(current) not in BUSY)
+                record = self.observation
+            state = image_state(record)
+            if not self.enabled_reached(state):
+                if state != ('disabled' if p['enabled'] else 'ready'):
+                    raise ManifoldError('Image cannot be {} while its state is {}'.format('enabled' if p['enabled'] else 'disabled', state))
+                self.write('enable' if p['enabled'] else 'disable', self.root + '/{}/enable'.format(self.identifier), {'enable': p['enabled']})
+
+    def enabled_reached(self, state):
+        return state in ENABLED if self.p['enabled'] else state == 'disabled'
 
     def poll(self, read, ready):
         try:
@@ -222,6 +247,10 @@ class ResourceOperation(Operation):
                 raise ManifoldError('Image persistence is not observable as a boolean or 0/1')
             if bool(actual) != self.p['persistent']:
                 return False
+        if self.kind == 'image' and self.p.get('image_type') and image_type(record) != self.p['image_type']:
+            return False
+        if self.kind == 'image' and self.p.get('enabled') is not None and not self.enabled_reached(image_state(record)):
+            return False
         return True
 
     def execute(self):
@@ -264,9 +293,10 @@ class ResourceOperation(Operation):
         name = changed.pop('NAME', None)
         root = self.write_root(record) + '/' + str(self.identifier)
         if changed:
-            self.write('update', root, {self.spec['field']: render(changed), 'merge': True})
+            # The v2 application update route is published with a trailing slash; redirects are not followed.
+            self.write('update', root + '/' if self.kind == 'marketplace_app' else root, {self.spec['field']: render(changed), 'merge': True})
         if name is not None:
-            self.write('rename', root + '/name', {'name': name})
+            self.write('rename', root + '/' + action_route(self.kind, 'name'), {'name': name})
         self.extras(record)
         if self.check:
             return self.result(completed=not self.actions and self.ready(record))

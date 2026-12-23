@@ -23,7 +23,19 @@ ROOT = Path(__file__).resolve().parents[1]
 BIN = Path(sys.executable).parent
 
 
+SPEC = json.loads((ROOT / 'tests/fixtures/manifold_v2_swagger.json').read_text())
+ROUTES = [(method, re.compile(re.sub(r'\{[^}]+\}', '[0-9]+', path.rstrip('/').replace('{upload}', '[0-9a-f]+')) + '/?')) for method, path in (
+    operation.split() for operation in SPEC['operations'] + list(SPEC['unpublished']))]
+
+
+def published(method, path):
+    """Whether the v2 swagger (or a documented exception) lists this request."""
+    path = path.partition('?')[0].removeprefix('/manifold-api')
+    return any(method == verb and route.fullmatch(path) for verb, route in ROUTES)
+
+
 class Handler(BaseHTTPRequestHandler):
+    unpublished = []
     actions = []
     vm_sequence = None
     after_action = None
@@ -35,6 +47,15 @@ class Handler(BaseHTTPRequestHandler):
 
     def log_message(self, *args):
         pass
+
+    def parse_request(self):
+        if not super().parse_request():
+            return False
+        if not published(self.command, self.path):
+            Handler.unpublished.append(self.command + ' ' + self.path)
+            self.send_error(404)
+            return False
+        return True
 
     def send_json(self, payload):
         data = json.dumps(payload).encode()
@@ -192,6 +213,11 @@ class RuntimeTests(unittest.TestCase):
         cls.server.server_close()
         cls.thread.join()
         cls.temp.cleanup()
+
+    def tearDown(self):
+        # A 404 can look like legitimate absence, so report unpublished requests explicitly.
+        requests, Handler.unpublished[:] = list(Handler.unpublished), []
+        self.assertEqual(requests, [], 'Requests missing from the v2 swagger')
 
     def command(self, *args):
         result = subprocess.run([str(BIN / args[0]), *args[1:]], cwd=self.work, env=self.env,

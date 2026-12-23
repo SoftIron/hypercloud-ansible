@@ -41,6 +41,11 @@ options:
     choices:
     - present
     - absent
+  primary:
+    type: bool
+    description: Make the group the primary group of the user. The platform decides whether the user stays in the previous primary group.
+    default: false
+    version_added: 0.6.0
 author:
 - HyperCloud Ansible contributors (!UNKNOWN)
 attributes:

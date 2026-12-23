@@ -1,0 +1,7 @@
+minor_changes:
+  - Add ``lock`` module for VMs, templates, images, networks, routers, VM groups, and marketplace applications.
+  - Add ``network_address_range`` and ``network_lease`` modules.
+  - Add ``vm_deploy``, ``vm_recover``, ``vm_disk_image``, and ``image_snapshot`` modules.
+  - ownership, permissions - support VM groups with ``resource_type=vm_group``.
+  - vm_power - add ``suspended`` and ``undeployed`` states.
+  - vm_power - ``state=running`` now releases a held VM instead of failing.

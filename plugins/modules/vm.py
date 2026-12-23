@@ -79,7 +79,8 @@ options:
   nics:
     description:
       - NICs for a new VM. When supplied, the list replaces every NIC defined by the template.
-      - On creation the list is sent with instantiation. On later runs the NIC count and observable fields must match and changes are rejected, unless O(reconcile_children=true).
+      - On creation the list is sent with instantiation. On later runs the NIC count and observable fields must match and changes
+        are rejected, unless O(reconcile_children=true).
     type: list
     elements: dict
     suboptions:
@@ -108,7 +109,8 @@ options:
   disks:
     description:
       - Disks for a new VM. When supplied, the list replaces every disk defined by the template, so list all disks wanted.
-      - On creation the list is sent with instantiation. On later runs the disk count and observable fields must match and changes are rejected, unless O(reconcile_children=true).
+      - On creation the list is sent with instantiation. On later runs the disk count and observable fields must match and changes
+        are rejected, unless O(reconcile_children=true).
     type: list
     elements: dict
     suboptions:
@@ -142,7 +144,8 @@ options:
       - Apply O(nics) and O(disks) to an existing VM instead of rejecting differences.
       - Additive only. Missing NICs and disks are attached, missing NIC security groups are added, and smaller disks are grown.
       - NICs are matched by network ID (and MAC if given). Disks are matched by target, or by image ID when no target is given, so each disk needs one of them.
-      - Nothing is ever detached, shrunk, or have its security groups removed. Attributes that cannot change in place, such as a NIC IP or a disk image, fail instead of being replaced.
+      - Nothing is ever detached, shrunk, or have its security groups removed. Attributes that cannot change in place,
+        such as a NIC IP or a disk image, fail instead of being replaced.
       - Ignored when creating, where the lists are sent with instantiation.
     type: bool
     default: false
@@ -176,7 +179,10 @@ options:
     default: preserve_persistent
     choices: [preserve_persistent, discard_nonpersistent]
   force:
-    description: Use C(terminate-hard) instead of graceful C(terminate). Valid only with O(state=absent).
+    description:
+      - Use C(terminate-hard) instead of graceful C(terminate). Valid only with O(state=absent).
+      - Since 0.6.0, also required to delete a VM whose last operation failed, such as one that did not boot. This uses the
+        administrative C(delete) recovery operation.
     type: bool
     default: false
   wait:
@@ -315,6 +321,7 @@ from ansible.module_utils.basic import AnsibleModule
 from ansible_collections.hypercloud.ansible.plugins.module_utils.arguments import connection_argument_spec
 from ansible_collections.hypercloud.ansible.plugins.module_utils.client import ManifoldClient
 from ansible_collections.hypercloud.ansible.plugins.module_utils.exceptions import ManifoldError
+from ansible_collections.hypercloud.ansible.plugins.module_utils.masking import release_common_values
 from ansible_collections.hypercloud.ansible.plugins.module_utils.provision import ProvisionError, VMOperation
 
 
@@ -343,9 +350,10 @@ def main():
         required_one_of=[['username', 'token'], ['vm_id', 'name']], required_together=[['username', 'password']],
         mutually_exclusive=[['username', 'token'], ['password', 'token']], supports_check_mode=True,
     )
+    params = release_common_values(module)
     try:
-        client = ManifoldClient(**{key: module.params[key] for key in connection_argument_spec()}, register_secret=module.no_log_values.add)
-        result = VMOperation(client, module.params, check_mode=module.check_mode, diff=bool(module._diff)).run()
+        client = ManifoldClient(**{key: params[key] for key in connection_argument_spec()}, register_secret=module.no_log_values.add)
+        result = VMOperation(client, params, check_mode=module.check_mode, diff=bool(module._diff)).run()
     except ProvisionError as exc:
         module.fail_json(msg=str(exc), **exc.result)
     except ManifoldError as exc:

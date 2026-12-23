@@ -18,7 +18,8 @@ class VMGroupTests(unittest.TestCase):
     def test_create_posts_role_vectors_to_instance_group(self):
         client = Mock()
         client.request.side_effect = [dict(instance_groups=[]), dict(group=3)]
-        roles = [dict(name='web', policy='anti_affined', host_affined=None, host_anti_affined=[1, 2]), dict(name='db', policy=None, host_affined=None, host_anti_affined=None)]
+        roles = [dict(name='web', policy='anti_affined', host_affined=None, host_anti_affined=[1, 2]),
+                 dict(name='db', policy=None, host_affined=None, host_anti_affined=None)]
         result = ResourceOperation(client, params(roles=roles, anti_affined=['web', 'db']), 'vm_group').run()
         self.assertTrue(result['changed'])
         path, = client.request.call_args.args
@@ -52,6 +53,18 @@ class VMGroupTests(unittest.TestCase):
         self.assertFalse(result['changed'])
         self.assertTrue(result['completed'])
 
+    def test_create_find_and_delete_with_bare_records(self):
+        record = dict(ID=12, Name='stack', UID=0, GID=0, Roles={'Role': [{'Name': 'web', 'Policy': '', 'ID': 0}]})
+        client = Mock()
+        client.request.side_effect = [dict(instance_groups=[]), dict(group=12), record, record, record]
+        result = ResourceOperation(client, params(wait=True, roles=[dict(name='web')]), 'vm_group').run()
+        self.assertEqual((result['resource_id'], result['actions'], result['completed']), (12, ['create'], True))
+        client.request.side_effect = [dict(instance_groups=[record]), record]
+        self.assertFalse(ResourceOperation(client, params(roles=[dict(name='web')]), 'vm_group').run()['changed'])
+        client.request.side_effect = [record, {}, ManifoldError('missing', status=404)]
+        result = ResourceOperation(client, params(wait=True, name=None, resource_id=12, state='absent'), 'vm_group').run()
+        self.assertEqual((result['actions'], result['completed']), (['delete'], True))
+
     def test_collision_with_a_differently_named_group_is_not_adopted(self):
         client = Mock()
         client.request.side_effect = [
@@ -69,7 +82,7 @@ class VMGroupTests(unittest.TestCase):
             [dict(instance_group=stale)] * 40
         client.remember_secret = Mock()
         roles = [dict(name=name) for name in ('web', 'db', 'embed')]
-        import ansible_collections.hypercloud.ansible.plugins.module_utils.wait as wait
+        from ansible_collections.hypercloud.ansible.plugins.module_utils import wait
         with self.assertRaises(ManifoldError) as caught:
             with unittest.mock.patch.object(wait.time, 'monotonic', side_effect=[i * 100 for i in range(200)]), \
                     unittest.mock.patch.object(wait.time, 'sleep'):

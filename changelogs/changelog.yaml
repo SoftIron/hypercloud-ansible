@@ -74,3 +74,108 @@ releases:
     - live-validation-fixes.yml
     - vm-reconcile-children.yml
     release_date: '2026-12-18'
+  0.6.0:
+    changes:
+      bugfixes:
+      - Modules with ``attributes``, ``args``, ``metadata``, or ``context`` options
+        - short values such as ``10`` no longer cause resource IDs and other results
+        that contain them to be masked.
+      - marketplace_app, ownership, permissions - use the published ``/market/app/{id}``
+        routes to update, rename, delete, and administer existing applications.
+      - quota - when a user or group has no VM limits yet, setting one no longer sends
+        every other limit as zero.
+      - security_group, ownership, permissions - use the published ``rename``, ``chown``,
+        and ``chmod`` routes for security groups.
+      - user - no longer send an authentication driver that was not requested when
+        creating a user.
+      - user - no longer warn that ``update_password`` lacks ``no_log``.
+      - user - require ``group_ids`` when creating a user, because the API rejects
+        an omitted or empty list with an HTTP 500 error.
+      - vm_group - creating a group no longer reports a failure, and finding it by
+        name works, when the API returns the record with other field names.
+      minor_changes:
+      - Add ``cluster_info``, ``datacenter_info``, ``zone_info``, and ``system_info``
+        modules.
+      - Add ``group_admin`` and ``default_quota`` modules.
+      - Add ``image_upload`` module to upload a local file with resumable transfers
+        and register it as an image.
+      - Add ``lock`` module for VMs, templates, images, networks, routers, VM groups,
+        and marketplace applications.
+      - Add ``network_address_range`` and ``network_lease`` modules.
+      - Add ``router_instantiate`` and ``router_nic`` modules to start virtual router
+        instances and manage router network interfaces.
+      - Add ``vm_deploy``, ``vm_recover``, ``vm_disk_image``, and ``image_snapshot``
+        modules.
+      - VM modules - report the platform's reason when a VM reaches a failure state.
+      - image - add ``enabled`` and ``image_type`` options.
+      - ownership, permissions - support VM groups with ``resource_type=vm_group``.
+      - user_group - add ``primary`` option to change the primary group of a user.
+      - vm - delete a VM in a failure state with ``state=absent`` and ``force=true``.
+      - vm_power - ``state=running`` now releases a held VM instead of failing.
+      - vm_power - add ``suspended`` and ``undeployed`` states.
+      release_summary: Day-2 operations, local image upload, virtual routers, and
+        tenant administration. Image upload, image type and enablement, router network
+        interfaces without running instances, platform discovery, group administrators,
+        primary groups, network locks, address ranges, held addresses, VM deployment,
+        VM locks, VM group creation, locks, permissions, and ownership, saved VM disks,
+        held router instances, and deletion of a VM that failed to boot were confirmed
+        on a live deployment with core version 6.4.0.1. The new vm_recover, image_snapshot,
+        and default_quota modules are verified against offline API fixtures only.
+    fragments:
+    - day2-operations.yml
+    - image-upload.yml
+    - masking.yml
+    - quota-zero.yml
+    - routers-tenancy.yml
+    - server-messages.yml
+    - swagger-routes.yml
+    modules:
+    - description: Discover HyperCloud clusters.
+      name: cluster_info
+      namespace: ''
+    - description: Discover HyperCloud datacenters.
+      name: datacenter_info
+      namespace: ''
+    - description: Manage HyperCloud default quotas.
+      name: default_quota
+      namespace: ''
+    - description: Manage HyperCloud group administrators.
+      name: group_admin
+      namespace: ''
+    - description: Delete, restore, or flatten HyperCloud image snapshots.
+      name: image_snapshot
+      namespace: ''
+    - description: Upload a local file as a HyperCloud image.
+      name: image_upload
+      namespace: ''
+    - description: Lock or unlock HyperCloud resources.
+      name: lock
+      namespace: ''
+    - description: Manage HyperCloud network address ranges.
+      name: network_address_range
+      namespace: ''
+    - description: Hold or release HyperCloud network addresses.
+      name: network_lease
+      namespace: ''
+    - description: Create the VMs of a HyperCloud virtual router.
+      name: router_instantiate
+      namespace: ''
+    - description: Manage the network interfaces of a HyperCloud virtual router.
+      name: router_nic
+      namespace: ''
+    - description: Read the HyperCloud core version.
+      name: system_info
+      namespace: ''
+    - description: Deploy a HyperCloud VM on a chosen host.
+      name: vm_deploy
+      namespace: ''
+    - description: Save a HyperCloud VM disk as an image.
+      name: vm_disk_image
+      namespace: ''
+    - description: Recover a HyperCloud VM from a stuck or failed operation.
+      name: vm_recover
+      namespace: ''
+    - description: Discover HyperCloud zones.
+      name: zone_info
+      namespace: ''
+    release_date: '2026-12-23'

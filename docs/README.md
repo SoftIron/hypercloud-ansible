@@ -37,17 +37,26 @@ Use its fully qualified name with `ansible-doc`, for example
 | `template_info`, `network_info`, `image_info`, `datastore_info` | Provisioning resource discovery; resource-specific ID arguments | [Provisioning](Provisioning.md) |
 | `security_group_info`, `router_info`, `host_info` | Infrastructure discovery and raw host capacity | [Management](Management.md) |
 | `marketplace_info`, `marketplace_app_info` | Marketplace/application discovery | [Management](Management.md) |
+| `cluster_info`, `datacenter_info`, `zone_info`, `system_info` | Platform topology and core version | [Management](Management.md) |
 | `user_info`, `group_info` | Tenant discovery; known user credential fields removed | [Management](Management.md) |
 | `vm_disk` | Attach/detach and grow disks | [Management](Management.md#examples) |
-| `vm_nic` | Attach/detach NICs with stable MAC/network selection | [Management](Management.md#examples) |
+| `vm_nic` | Attach/detach NICs with stable MAC/network selection; attach security groups | [Management](Management.md#examples) |
 | `vm_snapshot`, `vm_disk_snapshot` | Snapshot lifecycle and submission-only restore | [Management](Management.md) |
 | `vm_schedule` | Absolute-time scheduled VM actions | [Management](Management.md) |
+| `vm_deploy`, `vm_recover` | Deploy on a chosen host; recover stuck or failed operations | [Management](Management.md) |
+| `vm_disk_image` | Save a disk as an image | [Management](Management.md) |
+| `network_address_range`, `network_lease` | Address ranges and held addresses | [Management](Management.md) |
+| `image_snapshot` | Delete, restore, or flatten image snapshots | [Management](Management.md) |
+| `lock` | Lock and unlock resources | [Management](Management.md) |
 | `vm_migrate` | Move a running VM to an existing host | [Management](Management.md) |
+| `image_upload` | Upload a local file as an image | [Management](Management.md#uploading-images) |
 | `template`, `image` | Resource lifecycle and cloning; server-side image import | [Management](Management.md) |
 | `network`, `security_group`, `router` | Network resource lifecycle; optional security-group commit | [Management](Management.md) |
+| `router_instantiate`, `router_nic` | Router VMs and network interfaces | [Management](Management.md) |
 | `host` | Enabled/disabled/offline status; explicit numeric state mapping | [Management](Management.md) |
 | `marketplace`, `marketplace_app` | Marketplace/application lifecycle | [Management](Management.md) |
-| `user`, `group`, `user_group` | Tenant lifecycle and secondary memberships | [Management](Management.md) |
+| `user`, `group`, `user_group` | Tenant lifecycle, secondary memberships, primary group | [Management](Management.md) |
+| `group_admin`, `default_quota` | Group administrators; default user and group limits | [Management](Management.md) |
 | `ownership`, `permissions`, `quota`, `acl` | Selected ownership, permission bits, quotas, encoded ACL tuples | [Management](Management.md) |
 
 The inventory plugin has its own help:

@@ -30,6 +30,23 @@ LCM_STATES = frozenset((
 ))
 
 
+def failed(vm):
+    """A driver operation failed; only recovery or deletion can follow."""
+    state, lcm = vm.get('state'), vm.get('lcm_state')
+    return isinstance(state, str) and isinstance(lcm, str) and (
+        lcm.lower().endswith('_failure') or state.lower() == 'cloning_failed')
+
+
+def reported_error(vm):
+    """The platform records the reason for a failed operation in the user template."""
+    template = vm.get('user_template')
+    if not isinstance(template, dict):
+        return ''
+    values = template.get('values')
+    text = template.get('error') or (values.get('ERROR') if isinstance(values, dict) else None)
+    return ' Platform error: ' + ' '.join(text.split())[:500] if isinstance(text, str) and text.strip() else ''
+
+
 def classify(vm):
     """Return stable, transitional, or fail closed on failed/unsupported states."""
     state, lcm = vm.get('state'), vm.get('lcm_state')
@@ -41,7 +58,7 @@ def classify(vm):
     if state not in INSTANCE_STATES or lcm not in LCM_STATES:
         raise ManifoldError('VM has an unsupported state or lcm_state; refusing a power action')
     if state in ('done', 'cloning_failed') or lcm == 'unknown' or lcm.endswith('_failure'):
-        raise ManifoldError('VM reached a failed, unknown, or terminal lifecycle state')
+        raise ManifoldError('VM reached a failed, unknown, or terminal lifecycle state ({}/{}).{}'.format(state, lcm, reported_error(vm)))
     if state == 'active' and lcm == 'running':
         return 'running'
     if lcm == 'init' and state in ('off', 'stopped', 'suspended', 'undeployed', 'hold'):
@@ -50,15 +67,18 @@ def classify(vm):
 
 
 def reached(current, desired):
-    return current == {'running': 'running', 'poweredoff': 'off', 'stopped': 'stopped'}.get(desired)
+    return current == {'running': 'running', 'poweredoff': 'off'}.get(desired, desired)
 
 
 def action_for(current, desired, force=False):
     if reached(current, desired):
         return None
+    if desired == 'running' and current == 'hold':
+        return 'release'
     if desired == 'running' and current not in ('off', 'stopped', 'suspended', 'undeployed'):
-        raise ManifoldError('Starting requires an off, stopped, suspended, or undeployed VM')
-    if desired in ('poweredoff', 'stopped', 'rebooted') and current != 'running':
+        raise ManifoldError('Starting requires an off, stopped, suspended, undeployed, or held VM')
+    if desired != 'running' and current != 'running':
         raise ManifoldError('Requested power action requires a running VM')
-    action = {'running': 'resume', 'poweredoff': 'poweroff', 'stopped': 'stop', 'rebooted': 'reboot'}[desired]
+    action = {'running': 'resume', 'poweredoff': 'poweroff', 'stopped': 'stop', 'rebooted': 'reboot',
+              'suspended': 'suspend', 'undeployed': 'undeploy'}[desired]
     return action + '-hard' if force else action

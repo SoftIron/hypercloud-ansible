@@ -63,7 +63,7 @@ class DifferencesTest(unittest.TestCase):
             'ENCODE_START_SCRIPT': 'true',
         }, user_template_values={'AIBOX_STACK': 'ai-box', 'AIBOX_ROLE': 'db_postgres'})
         vm['template']['context']['values'].pop('NETWORK', None)
-        _, changed = differences(vm, self.DESIRED)
+        changed = differences(vm, self.DESIRED)[1]
         self.assertEqual(changed, {})
 
     def test_real_context_drift_still_fails(self):
@@ -73,12 +73,12 @@ class DifferencesTest(unittest.TestCase):
             'REPORT_READY': 'YES',  # drifted from the desired NO
             'ENCODE_START_SCRIPT': 'true',
         }, user_template_values={'AIBOX_STACK': 'ai-box', 'AIBOX_ROLE': 'db_postgres'})
-        _, changed = differences(vm, self.DESIRED)
+        changed = differences(vm, self.DESIRED)[1]
         self.assertIn('context', changed)
 
     def test_metadata_drift_still_fails(self):
         vm = instance({'REPORT_READY': 'NO'}, user_template_values={'AIBOX_STACK': 'other'})
-        _, changed = differences(vm, self.DESIRED)
+        changed = differences(vm, self.DESIRED)[1]
         self.assertIn('metadata', changed)
 
 

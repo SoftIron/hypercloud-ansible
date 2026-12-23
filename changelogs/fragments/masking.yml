@@ -1,0 +1,2 @@
+bugfixes:
+  - Modules with ``attributes``, ``args``, ``metadata``, or ``context`` options - short values such as ``10`` no longer cause resource IDs and other results that contain them to be masked.

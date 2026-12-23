@@ -11,9 +11,7 @@ from unittest.mock import Mock, patch
 
 
 # Allow these tests to run before ansible-core is installed.
-try:
-    import ansible.module_utils.basic
-except ImportError:
+if importlib.util.find_spec('ansible') is None:
     for name in ('ansible', 'ansible.module_utils', 'ansible.module_utils.basic', 'ansible.module_utils.urls'):
         sys.modules[name] = types.ModuleType(name)
     sys.modules['ansible.module_utils.basic'].AnsibleModule = Mock()
@@ -69,7 +67,7 @@ class HypercloudTests(unittest.TestCase):
 
     def test_exact_name_filter_and_empty_list(self):
         for vms in ([], [{'name': 'web'}, {'name': 'web-2'}]):
-            result, _ = self.run_main(FakeModule(token='t', username=None, password=None, name='web'), [reply({'instances': vms})])
+            result, unused = self.run_main(FakeModule(token='t', username=None, password=None, name='web'), [reply({'instances': vms})])
             self.assertEqual(result['vms'], [vm for vm in vms if vm['name'] == 'web'])
 
     def test_power_actions(self):
@@ -77,7 +75,8 @@ class HypercloudTests(unittest.TestCase):
                                      ('poweredoff', True, 'poweroff-hard'), ('stopped', False, 'stop'),
                                      ('rebooted', False, 'reboot'), ('rebooted', True, 'reboot-hard')]:
             vm = {'id': 0, 'state': 'poweroff' if state == 'running' else 'active', 'lcm_state': 'running'}
-            result, fetch = self.run_main(FakeModule(token='t', username=None, password=None, vm_id=0, state=state, force=force), [reply({'instance': vm}), reply(None, 204)])
+            module = FakeModule(token='t', username=None, password=None, vm_id=0, state=state, force=force)
+            result, fetch = self.run_main(module, [reply({'instance': vm}), reply(None, 204)])
             self.assertTrue(result['changed'])
             self.assertEqual(result['action'], action)
             self.assertEqual(fetch.call_args.args[1], 'https://cloud.example.com/manifold-api/v2/cloud/instance/0/action')
@@ -86,8 +85,8 @@ class HypercloudTests(unittest.TestCase):
 
     def test_unchanged_and_check_mode_never_patch(self):
         for desired, actual, check, changed in [('running', 'active', False, False), ('poweredoff', 'poweroff', False, False),
-                                               ('stopped', 'stopped', False, False), ('running', 'poweroff', True, True),
-                                               ('rebooted', 'active', True, True)]:
+                                                ('stopped', 'stopped', False, False), ('running', 'poweroff', True, True),
+                                                ('rebooted', 'active', True, True)]:
             module = FakeModule(token='t', username=None, password=None, vm_id=7, state=desired)
             module.check_mode = check
             result, fetch = self.run_main(module, [reply({'instance': {'state': actual, 'lcm_state': 'running'}})])
@@ -123,8 +122,8 @@ class HypercloudTests(unittest.TestCase):
             fetch.assert_not_called()
 
     def test_transport_error_explains_certificate_failure(self):
-        result, _ = self.run_main(FakeModule(token='t', username=None, password=None),
-                                  [(None, {'status': -1, 'msg': 'Request failed: CERTIFICATE_VERIFY_FAILED: self-signed certificate'})])
+        result, unused = self.run_main(FakeModule(token='t', username=None, password=None),
+                                       [(None, {'status': -1, 'msg': 'Request failed: CERTIFICATE_VERIFY_FAILED: self-signed certificate'})])
         self.assertTrue(result['failed'])
         self.assertEqual(result['status'], -1)
         self.assertIn('CERTIFICATE_VERIFY_FAILED', result['msg'])
@@ -132,7 +131,7 @@ class HypercloudTests(unittest.TestCase):
 
     def test_transport_error_redacts_encoded_login_credentials(self):
         basic = base64.b64encode(b'admin:secret').decode()
-        result, _ = self.run_main(FakeModule(), [(None, {'status': -1, 'msg': 'Unexpected error with ' + basic})])
+        result, unused = self.run_main(FakeModule(), [(None, {'status': -1, 'msg': 'Unexpected error with ' + basic})])
         self.assertNotIn(basic, result['msg'])
         self.assertIn('[REDACTED]', result['msg'])
 

@@ -1,0 +1,3 @@
+bugfixes:
+  - security_group, ownership, permissions - use the published ``rename``, ``chown``, and ``chmod`` routes for security groups.
+  - marketplace_app, ownership, permissions - use the published ``/market/app/{id}`` routes to update, rename, delete, and administer existing applications.

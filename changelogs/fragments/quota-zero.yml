@@ -1,0 +1,2 @@
+bugfixes:
+  - quota - when a user or group has no VM limits yet, setting one no longer sends every other limit as zero.
